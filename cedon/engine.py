@@ -21,6 +21,26 @@ REQUIRED_COLUMNS = (
     "battery_max_charge_kw", "battery_max_discharge_kw",
 )
 
+_TIMESTAMP_PATTERN = re.compile(
+    r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}"
+    r"(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?$"
+)
+
+
+def _parse_timestamp(value: str, line: int) -> datetime:
+    if not _TIMESTAMP_PATTERN.fullmatch(value):
+        raise CEDONError(
+            f"line {line}: timestamp must use ISO 8601 date-time format with a T separator"
+        )
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise CEDONError(
+            f"line {line}: timestamp must be a valid ISO 8601 date-time"
+        ) from exc
+
+
+
 
 class CEDONError(ValueError):
     """Raised when input data or optimization settings are invalid."""
@@ -76,7 +96,6 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
 
     intervals: list[EnergyInterval] = []
     timestamps: dict[str, set[datetime]] = {}
-    timestamp_labels: dict[str, set[str]] = {}
     configs: dict[str, tuple[float, float, float, float]] = {}
     timezone_initialized = False
     timezone_mode: bool | None = None
@@ -86,6 +105,7 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None:
             raise CEDONError("input CSV is empty or has no header")
+        reader.fieldnames = [name.strip() for name in reader.fieldnames]
         if len(reader.fieldnames) != len(set(reader.fieldnames)):
             raise CEDONError("input CSV contains duplicate column names")
         missing = [name for name in REQUIRED_COLUMNS if name not in reader.fieldnames]
@@ -99,13 +119,7 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
                 raise CEDONError(f"line {line}: 'zone' is required")
             if not timestamp:
                 raise CEDONError(f"line {line}: 'timestamp' is required")
-            timestamp_pattern = r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}(:[0-9]{2}(\.[0-9]+)?)?(Z|[+-][0-9]{2}:[0-9]{2})?$"
-            if not re.fullmatch(timestamp_pattern, timestamp):
-                raise CEDONError(f"line {line}: timestamp must use ISO 8601 date-time format with a T separator")
-            try:
-                parsed_time = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
-            except ValueError as exc:
-                raise CEDONError(f"line {line}: timestamp must be a valid ISO 8601 date-time") from exc
+            parsed_time = _parse_timestamp(timestamp, line)
             aware = parsed_time.utcoffset() is not None
             current_offset = parsed_time.utcoffset()
             if not timezone_initialized:
@@ -129,7 +143,6 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
             if parsed_time in zone_times:
                 raise CEDONError(f"line {line}: duplicate timestamp '{timestamp}' for zone '{zone}'")
             zone_times.add(parsed_time)
-            timestamp_labels.setdefault(zone, set()).add(timestamp)
             intervals.append(EnergyInterval(
                 timestamp=timestamp, zone=zone,
                 demand_kw=values["demand_kw"], renewable_kw=values["renewable_kw"],
@@ -142,8 +155,8 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
 
     if not intervals:
         raise CEDONError("input CSV contains no data rows")
-    expected = next(iter(timestamp_labels.values()))
-    for zone, zone_times in timestamp_labels.items():
+    expected = next(iter(timestamps.values()))
+    for zone, zone_times in timestamps.items():
         if zone_times != expected:
             raise CEDONError(f"zone '{zone}' does not contain the same timestamps as the other zones; city metrics require aligned intervals")
     return intervals
@@ -191,9 +204,22 @@ def optimize_city(
     zones: dict[str, list[EnergyInterval]] = {}
     configs: dict[str, tuple[float, float, float, float]] = {}
     zone_timestamps: dict[str, set[str]] = {}
+    zone_instant_timestamps: dict[str, set[datetime]] = {}
+    timezone_mode: bool | None = None
+    timezone_offset = None
     for row in rows:
         if not row.zone.strip() or not row.timestamp.strip():
             raise CEDONError("each interval must have a non-empty timestamp and zone")
+        parsed_time = _parse_timestamp(row.timestamp, len(rows))
+        aware = parsed_time.utcoffset() is not None
+        current_offset = parsed_time.utcoffset()
+        if timezone_mode is None:
+            timezone_mode = aware
+            timezone_offset = current_offset
+        elif timezone_mode != aware or timezone_offset != current_offset:
+            raise CEDONError(
+                "timestamps must use one consistent timezone offset; use UTC timestamps ending in Z where possible"
+            )
         values = (
             ("demand_kw", row.demand_kw), ("renewable_kw", row.renewable_kw),
             ("price_per_kwh", row.price_per_kwh), ("battery_capacity_kwh", row.battery_capacity_kwh),
@@ -217,6 +243,12 @@ def optimize_city(
         if row.timestamp in seen:
             raise CEDONError(f"duplicate timestamp '{row.timestamp}' for zone '{row.zone}'")
         seen.add(row.timestamp)
+        instant_seen = zone_instant_timestamps.setdefault(row.zone, set())
+        if parsed_time in instant_seen:
+            raise CEDONError(
+                f"duplicate timestamp instant '{row.timestamp}' for zone '{row.zone}'"
+            )
+        instant_seen.add(parsed_time)
         zones.setdefault(row.zone, []).append(row)
     expected = next(iter(zone_timestamps.values()))
     for zone, times in zone_timestamps.items():

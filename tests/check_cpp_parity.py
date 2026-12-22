@@ -86,6 +86,7 @@ def main() -> int:
         work = Path(directory)
         compare(ROOT / "examples" / "city_load.csv", binary, work, "sample")
         compare(ROOT / "examples" / "city_fairness.csv", binary, work, "fairness")
+        compare(ROOT / "examples" / "city_bom_headers.csv", binary, work, "bom-headers")
     print("Python/C++ parity passed for sample and multi-zone fairness scenarios.")
     return 0
 

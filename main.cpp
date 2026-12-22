@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -94,7 +95,20 @@ double parse_number(const std::string& raw, const std::string& field, std::size_
     return parsed;
 }
 
-bool validate_timestamp(const std::string& value, std::size_t line, int& offset_minutes) {
+std::int64_t days_from_civil(int year, unsigned month, unsigned day) {
+    year -= month <= 2U ? 1 : 0;
+    const int era = (year >= 0 ? year : year - 399) / 400;
+    const unsigned year_of_era = static_cast<unsigned>(year - era * 400);
+    const unsigned shifted_month = month > 2U ? month - 3U : month + 9U;
+    const unsigned day_of_year = (153U * shifted_month + 2U) / 5U + day - 1U;
+    const unsigned day_of_era = year_of_era * 365U + year_of_era / 4U
+        - year_of_era / 100U + day_of_year;
+    return static_cast<std::int64_t>(era) * 146097LL
+        + static_cast<std::int64_t>(day_of_era) - 719468LL;
+}
+
+bool validate_timestamp(const std::string& value, std::size_t line,
+                        int& offset_minutes, std::string& instant_key) {
     static const std::regex pattern(
         R"(^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2})(:([0-9]{2})(\.([0-9]+))?)?(Z|([+-])([0-9]{2}):([0-9]{2}))?$)");
     std::smatch match;
@@ -119,6 +133,15 @@ bool validate_timestamp(const std::string& value, std::size_t line, int& offset_
         offset_minutes = offset_hour * 60 + offset_minute;
         if (match[11].str() == "-") offset_minutes = -offset_minutes;
     }
+
+    const auto days = days_from_civil(year, static_cast<unsigned>(month),
+                                      static_cast<unsigned>(day));
+    const std::int64_t seconds = days * 86400LL + hour * 3600LL
+        + minute * 60LL + second - static_cast<std::int64_t>(offset_minutes) * 60LL;
+    std::string fraction = match[9].str();
+    while (!fraction.empty() && fraction.back() == '0') fraction.pop_back();
+    instant_key = std::to_string(seconds);
+    if (!fraction.empty()) instant_key += "." + fraction;
     return match[10].matched;
 }
 
@@ -127,6 +150,7 @@ std::vector<Interval> load_csv(const std::string& path) {
     if (!input) throw std::runtime_error("cannot read input '" + path + "'");
     std::string line;
     if (!std::getline(input, line)) throw std::runtime_error("input CSV is empty or has no header");
+    if (line.compare(0, 3, "\xEF\xBB\xBF") == 0) line.erase(0, 3);
     const auto headers = parse_csv_line(line);
     std::map<std::string, std::size_t> index;
     for (std::size_t i = 0; i < headers.size(); ++i) {
@@ -140,6 +164,7 @@ std::vector<Interval> load_csv(const std::string& path) {
     std::vector<Interval> rows;
     std::map<std::string, std::tuple<double, double, double, double>> configs;
     std::map<std::string, std::set<std::string>> seen;
+    std::map<std::string, std::set<std::string>> seen_instants;
     bool timezone_initialized = false, timezone_aware = false;
     int timezone_offset = 0;
     std::size_t line_number = 1;
@@ -156,7 +181,10 @@ std::vector<Interval> load_csv(const std::string& path) {
         if (row.timestamp.empty()) throw std::runtime_error("line " + std::to_string(line_number) + ": 'timestamp' is required");
         if (row.zone.empty()) throw std::runtime_error("line " + std::to_string(line_number) + ": 'zone' is required");
         int row_offset = 0;
-        const bool row_aware = validate_timestamp(row.timestamp, line_number, row_offset);
+        std::string instant_key;
+        const bool row_aware = validate_timestamp(
+            row.timestamp, line_number, row_offset, instant_key
+        );
         if (!timezone_initialized) {
             timezone_initialized = true;
             timezone_aware = row_aware;
@@ -186,6 +214,8 @@ std::vector<Interval> load_csv(const std::string& path) {
         }
         if (!seen[row.zone].insert(row.timestamp).second)
             throw std::runtime_error("line " + std::to_string(line_number) + ": duplicate timestamp for zone '" + row.zone + "'");
+        if (!seen_instants[row.zone].insert(instant_key).second)
+            throw std::runtime_error("line " + std::to_string(line_number) + ": duplicate timestamp instant for zone '" + row.zone + "'");
         rows.push_back(row);
     }
     if (!input.eof()) throw std::runtime_error("error while reading input CSV");
@@ -221,9 +251,11 @@ void validate_options(const Options& o) {
     if (!std::isfinite(o.efficiency) || o.efficiency <= 0.0 || o.efficiency > 1.0)
         throw std::runtime_error("efficiency must be greater than 0 and at most 1");
     std::error_code error;
-    const auto in = std::filesystem::absolute(o.input, error).lexically_normal();
+    const auto in = std::filesystem::weakly_canonical(o.input, error);
+    if (error) throw std::runtime_error("cannot resolve input path: " + error.message());
     error.clear();
-    const auto out = std::filesystem::absolute(o.output, error).lexically_normal();
+    const auto out = std::filesystem::weakly_canonical(o.output, error);
+    if (error) throw std::runtime_error("cannot resolve output path: " + error.message());
     if (in == out) throw std::runtime_error("output must not overwrite input");
 }
 

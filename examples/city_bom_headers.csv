@@ -1,0 +1,3 @@
+﻿timestamp, zone,demand_kw,renewable_kw,price_per_kwh,battery_capacity_kwh,battery_initial_soc_kwh,battery_max_charge_kw,battery_max_discharge_kw
+2026-01-01T00:00:00Z, BOM Zone,5,0,1,10,0,2,2
+2026-01-01T01:00:00Z, BOM Zone,8,0,5,10,0,2,2

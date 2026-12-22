@@ -8,6 +8,9 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 
 - [x] Define a documented interval-level CSV input contract.
 - [x] Validate required fields, numeric bounds, timestamps, timezone consistency, aligned zone intervals, and fixed per-zone battery configuration.
+- [x] Apply equivalent timestamp, timezone and duplicate-instant validation to direct Python API callers.
+- [x] Accept UTF-8 BOM and padded header names consistently in Python and C++.
+- [x] Protect the C++ CLI from input/output path aliases and test the guard.
 - [x] Implement multi-zone renewable and battery dispatch with battery capacity, power and efficiency constraints.
 - [x] Prevent low-price grid charging from increasing the modeled city peak above its baseline.
 - [x] Allocate shared city charging headroom pro rata across eligible zones.

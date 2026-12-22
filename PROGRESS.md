@@ -68,3 +68,12 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - Keep zone dispatch independent of zone identifier ordering; city charging headroom is shared proportionally.
 - The release workflow is gated on successful CI for a specifically named release commit; unrelated pushes do not create or move tags.
 - No live deployment URL is applicable to the current command-line application.
+
+## Follow-up hardening in progress
+
+- [x] Normalize Python CSV headers consistently with the C++ reader and accept UTF-8 BOM input in both implementations.
+- [x] Validate ISO 8601 timestamps and timezone consistency for direct Python API callers, not only CSV-loaded inputs.
+- [x] Reject equivalent duplicate timestamp instants in Python and C++ (for example, the same UTC instant written with Z and +00:00).
+- [x] Add C++ path resolution protection against output paths that alias the input through symbolic links.
+- [x] Add regression coverage for BOM headers, equivalent timestamp duplicates, direct API timestamp validation and C++ input/output path collisions.
+- [ ] Run the expanded Python/C++ CI matrix and parity suite.

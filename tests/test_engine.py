@@ -59,6 +59,20 @@ class InputValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(CEDONError, "missing required columns"):
             load_intervals(path)
 
+
+    def test_accepts_utf8_bom_and_whitespace_in_headers(self) -> None:
+        sample = Path(__file__).resolve().parents[1] / "examples" / "city_bom_headers.csv"
+        loaded = load_intervals(sample)
+        self.assertEqual(len(loaded), 2)
+        self.assertEqual({row.zone for row in loaded}, {"BOM Zone"})
+
+    def test_equivalent_timestamp_offsets_are_duplicate_instants(self) -> None:
+        with self.assertRaisesRegex(CEDONError, "duplicate timestamp"):
+            load_intervals(self.write_csv([
+                self.row(timestamp="2026-01-01T00:00:00Z"),
+                self.row(timestamp="2026-01-01T00:00:00+00:00"),
+            ]))
+
     def test_negative_measurement_rejected(self) -> None:
         with self.assertRaisesRegex(CEDONError, "cannot be negative"):
             load_intervals(self.write_csv([self.row(demand_kw="-1")]))
@@ -214,6 +228,41 @@ class OptimizationTests(unittest.TestCase):
     def test_direct_api_rejects_invalid_measurements(self) -> None:
         with self.assertRaisesRegex(CEDONError, "finite and non-negative"):
             optimize_city([interval(0, -1, 2)])
+
+
+    def test_direct_api_rejects_invalid_timestamp(self) -> None:
+        invalid = EnergyInterval(
+            timestamp="not-a-date", zone="A", demand_kw=1,
+            renewable_kw=0, price_per_kwh=1,
+        )
+        with self.assertRaisesRegex(CEDONError, "ISO 8601"):
+            optimize_city([invalid])
+
+    def test_direct_api_rejects_mixed_timezone_offsets(self) -> None:
+        rows = [
+            interval(0, 2, 1),
+            EnergyInterval(
+                timestamp="2026-01-01T01:00:00+05:30", zone="A",
+                demand_kw=2, renewable_kw=0, price_per_kwh=2,
+                battery_capacity_kwh=10, battery_initial_soc_kwh=0,
+                battery_max_charge_kw=5, battery_max_discharge_kw=5,
+            ),
+        ]
+        with self.assertRaisesRegex(CEDONError, "consistent timezone offset"):
+            optimize_city(rows)
+
+    def test_direct_api_rejects_equivalent_timestamp_duplicates(self) -> None:
+        rows = [
+            interval(0, 2, 1),
+            EnergyInterval(
+                timestamp="2026-01-01T00:00:00+00:00", zone="A",
+                demand_kw=2, renewable_kw=0, price_per_kwh=2,
+                battery_capacity_kwh=10, battery_initial_soc_kwh=0,
+                battery_max_charge_kw=5, battery_max_discharge_kw=5,
+            ),
+        ]
+        with self.assertRaisesRegex(CEDONError, "duplicate timestamp"):
+            optimize_city(rows)
 
     def test_invalid_settings_rejected(self) -> None:
         with self.assertRaisesRegex(CEDONError, "positive"):

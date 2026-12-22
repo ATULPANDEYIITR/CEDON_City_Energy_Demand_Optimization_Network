@@ -28,3 +28,16 @@ set_tests_properties(cpp_rejects_invalid_calendar_date PROPERTIES WILL_FAIL TRUE
 add_test(NAME cpp_fairness_dispatch COMMAND cedon_cpp
     --input ${CMAKE_SOURCE_DIR}/examples/city_fairness.csv
     --output ${CMAKE_BINARY_DIR}/cpp-fairness-results.csv)
+
+add_test(NAME cpp_bom_header_support COMMAND cedon_cpp
+    --input ${CMAKE_SOURCE_DIR}/examples/city_bom_headers.csv
+    --output ${CMAKE_BINARY_DIR}/cpp-bom-results.csv)
+add_test(NAME cpp_rejects_equivalent_duplicate_timestamp COMMAND cedon_cpp
+    --input ${CMAKE_SOURCE_DIR}/examples/invalid_duplicate_equivalent_timestamp.csv
+    --output ${CMAKE_BINARY_DIR}/invalid-duplicate-results.csv)
+set_tests_properties(cpp_rejects_equivalent_duplicate_timestamp PROPERTIES WILL_FAIL TRUE)
+configure_file(examples/city_load.csv ${CMAKE_BINARY_DIR}/collision-input.csv COPYONLY)
+add_test(NAME cpp_rejects_input_output_collision COMMAND cedon_cpp
+    --input ${CMAKE_BINARY_DIR}/collision-input.csv
+    --output ${CMAKE_BINARY_DIR}/./collision-input.csv)
+set_tests_properties(cpp_rejects_input_output_collision PROPERTIES WILL_FAIL TRUE)
