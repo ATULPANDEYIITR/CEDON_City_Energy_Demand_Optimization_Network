@@ -129,7 +129,7 @@ jobs:
                 repo,
                 tag: releaseTag,
               });
-              core.info("Release v1.1.0 already exists: " + existingRelease.data.html_url);
+              core.info("Release " + releaseTag + " already exists: " + existingRelease.data.html_url);
             } catch (error) {
               if (error.status !== 404) throw error;
               const created = await github.rest.repos.createRelease({

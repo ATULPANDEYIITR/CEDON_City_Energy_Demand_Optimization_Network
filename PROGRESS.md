@@ -90,4 +90,5 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Updated Python package, Python CLI, C++ CLI and CMake project versions to 1.1.1.
 - [x] Added 1.1.1 changelog and release notes.
 - [x] Extended parity checks to compare invalid-input rejection across both implementations.
+- [x] Release candidate passed CI on commit a21c2e0016955db0b4581cb9940bf8eb5abbed97: 34 Python tests on Python 3.10–3.13, Ruff, C++17 build, nine CTest cases and valid/invalid Python/C++ parity. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089014875.
 - [ ] Publish v1.1.1 tag and GitHub Release after the release commit passes CI.
