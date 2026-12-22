@@ -1,10 +1,6 @@
-"""
-CEDON_City_Energy_Demand_Optimization_Network
-"""
+"""Run the CEDON city energy dispatch application."""
 
-def main():
-    print("Project initialized successfully.")
-
+from cedon.cli import main
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
