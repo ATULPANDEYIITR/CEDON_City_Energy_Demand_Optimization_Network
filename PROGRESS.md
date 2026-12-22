@@ -77,3 +77,7 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Add C++ path resolution protection against output paths that alias the input through symbolic links.
 - [x] Add regression coverage for BOM headers, equivalent timestamp duplicates, direct API timestamp validation and C++ input/output path collisions.
 - [ ] Run the expanded Python/C++ CI matrix and parity suite.
+
+- [x] Added finite-range guards for interval energy conversions, battery state, costs, and city/summary aggregates in both Python and C++.
+- [x] Added regression cases for finite inputs that overflow cost arithmetic and intervals too small for representable energy conversion.
+- [ ] Verify the numerical-overflow hardening in the complete CI matrix.

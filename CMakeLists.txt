@@ -41,3 +41,8 @@ add_test(NAME cpp_rejects_input_output_collision COMMAND cedon_cpp
     --input ${CMAKE_BINARY_DIR}/collision-input.csv
     --output ${CMAKE_BINARY_DIR}/./collision-input.csv)
 set_tests_properties(cpp_rejects_input_output_collision PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME cpp_rejects_arithmetic_overflow COMMAND cedon_cpp
+    --input ${CMAKE_SOURCE_DIR}/examples/invalid_overflow.csv
+    --output ${CMAKE_BINARY_DIR}/invalid-overflow-results.csv)
+set_tests_properties(cpp_rejects_arithmetic_overflow PROPERTIES WILL_FAIL TRUE)

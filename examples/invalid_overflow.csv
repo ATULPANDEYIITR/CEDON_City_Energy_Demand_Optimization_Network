@@ -1,0 +1,2 @@
+timestamp,zone,demand_kw,renewable_kw,price_per_kwh,battery_capacity_kwh,battery_initial_soc_kwh,battery_max_charge_kw,battery_max_discharge_kw
+2026-01-01T00:00:00Z,Overflow,1e308,0,1e308,0,0,0,0

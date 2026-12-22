@@ -72,6 +72,16 @@ class DispatchResult:
     optimized_cost: float
 
 
+def _finite_value(value: float, label: str) -> float:
+    if not math.isfinite(value):
+        raise CEDONError(f"{label} exceeds the finite numeric range")
+    return value
+
+
+def _finite_sum(total: float, value: float, label: str) -> float:
+    return _finite_value(total + value, label)
+
+
 def _number(value: str | None, field: str, line: int) -> float:
     if value is None or not value.strip():
         raise CEDONError(f"line {line}: '{field}' is required")
@@ -200,6 +210,11 @@ def optimize_city(
         raise CEDONError("charge_quantile must be lower than discharge_quantile")
     if not math.isfinite(efficiency) or not 0 < efficiency <= 1:
         raise CEDONError("efficiency must be greater than 0 and at most 1")
+    energy_factor = _finite_value(
+        interval_hours * efficiency, "interval energy conversion factor"
+    )
+    if energy_factor <= 0.0:
+        raise CEDONError("interval_hours is too small for the selected efficiency")
 
     zones: dict[str, list[EnergyInterval]] = {}
     configs: dict[str, tuple[float, float, float, float]] = {}
@@ -262,8 +277,10 @@ def optimize_city(
     city_baseline: dict[str, float] = {}
     city_optimized: dict[str, float] = {}
     for row in rows:
-        city_baseline[row.timestamp] = city_baseline.get(row.timestamp, 0.0) + max(
-            0.0, row.demand_kw - row.renewable_kw
+        city_baseline[row.timestamp] = _finite_sum(
+            city_baseline.get(row.timestamp, 0.0),
+            max(0.0, row.demand_kw - row.renewable_kw),
+            "city baseline grid demand",
         )
     baseline_city_peak = max(city_baseline.values(), default=0.0)
 
@@ -285,8 +302,14 @@ def optimize_city(
         )
         zone_thresholds[zone] = (low_price, high_price, peak_load)
         states[zone] = ordered[0].battery_initial_soc_kwh
-        total_battery_capacity += ordered[0].battery_capacity_kwh
-        initial_battery_soc += ordered[0].battery_initial_soc_kwh
+        total_battery_capacity = _finite_sum(
+            total_battery_capacity, ordered[0].battery_capacity_kwh,
+            "total battery energy capacity",
+        )
+        initial_battery_soc = _finite_sum(
+            initial_battery_soc, ordered[0].battery_initial_soc_kwh,
+            "total initial battery state of charge",
+        )
         for row in ordered:
             rows_by_timestamp.setdefault(row.timestamp, {})[zone] = row
 
@@ -304,9 +327,11 @@ def optimize_city(
                 surplus,
                 row.battery_max_charge_kw,
                 max(0.0, row.battery_capacity_kwh - state)
-                / (interval_hours * efficiency),
+                / energy_factor,
             )
-            state_after_action = state + charge * interval_hours * efficiency
+            state_after_action = _finite_value(
+                state + charge * energy_factor, "battery state of charge"
+            )
             discharge = 0.0
             grid_charge_request = 0.0
             low_price, high_price, peak_load = zone_thresholds[zone]
@@ -318,14 +343,20 @@ def optimize_city(
                 discharge = min(
                     row.battery_max_discharge_kw,
                     net,
-                    state * efficiency / interval_hours,
+                    _finite_value(
+                        state * efficiency / interval_hours,
+                        "available battery discharge power",
+                    ),
                 )
-                state_after_action = state - discharge * interval_hours / efficiency
+                state_after_action = _finite_value(
+                    state - discharge * interval_hours / efficiency,
+                    "battery state of charge",
+                )
             elif charge <= 1e-12 and low_signal and not high_signal:
                 grid_charge_request = min(
                     row.battery_max_charge_kw,
                     max(0.0, row.battery_capacity_kwh - state)
-                    / (interval_hours * efficiency),
+                    / energy_factor,
                 )
                 total_grid_charge_request += grid_charge_request
 
@@ -344,39 +375,81 @@ def optimize_city(
             row, charge, discharge, state, request = actions[zone]
             grid_charge = request * allocation_ratio
             charge += grid_charge
-            state += grid_charge * interval_hours * efficiency
+            state = _finite_value(
+                state + grid_charge * energy_factor, "battery state of charge"
+            )
             state = min(row.battery_capacity_kwh, max(0.0, state))
             states[zone] = state
 
             net = max(0.0, row.demand_kw - row.renewable_kw)
-            grid_import = max(
-                0.0, row.demand_kw + charge - row.renewable_kw - discharge
+            grid_import = _finite_value(
+                max(0.0, row.demand_kw + charge - row.renewable_kw - discharge),
+                "grid import",
             )
-            grid_export = max(
-                0.0, row.renewable_kw - row.demand_kw - charge
+            grid_export = _finite_value(
+                max(0.0, row.renewable_kw - row.demand_kw - charge),
+                "grid export",
             )
-            base_cost = net * interval_hours * row.price_per_kwh
-            opt_cost = grid_import * interval_hours * row.price_per_kwh
+            base_cost = _finite_value(
+                net * interval_hours * row.price_per_kwh, "baseline cost"
+            )
+            opt_cost = _finite_value(
+                grid_import * interval_hours * row.price_per_kwh, "optimized cost"
+            )
+            baseline_interval_energy = _finite_value(
+                net * interval_hours, "baseline grid energy"
+            )
+            optimized_interval_energy = _finite_value(
+                grid_import * interval_hours, "optimized grid energy"
+            )
+            renewable_interval_energy = _finite_value(
+                row.renewable_kw * interval_hours, "renewable generation energy"
+            )
+            charge_interval_energy = _finite_value(
+                charge * interval_hours, "battery charge energy"
+            )
+            discharge_interval_energy = _finite_value(
+                discharge * interval_hours, "battery discharge energy"
+            )
             results.append(
                 DispatchResult(
                     row, net, grid_import, grid_export, charge, discharge,
                     state, base_cost, opt_cost,
                 )
             )
-            baseline_cost += base_cost
-            optimized_cost += opt_cost
-            baseline_energy += net * interval_hours
-            optimized_energy += grid_import * interval_hours
-            renewable_energy += row.renewable_kw * interval_hours
-            charged_energy += charge * interval_hours
-            discharged_energy += discharge * interval_hours
-            city_optimized[timestamp] = (
-                city_optimized.get(timestamp, 0.0) + grid_import
+            baseline_cost = _finite_sum(baseline_cost, base_cost, "baseline cost total")
+            optimized_cost = _finite_sum(optimized_cost, opt_cost, "optimized cost total")
+            baseline_energy = _finite_sum(
+                baseline_energy, baseline_interval_energy, "baseline grid energy total"
+            )
+            optimized_energy = _finite_sum(
+                optimized_energy, optimized_interval_energy, "optimized grid energy total"
+            )
+            renewable_energy = _finite_sum(
+                renewable_energy, renewable_interval_energy, "renewable generation total"
+            )
+            charged_energy = _finite_sum(
+                charged_energy, charge_interval_energy, "battery charge energy total"
+            )
+            discharged_energy = _finite_sum(
+                discharged_energy, discharge_interval_energy, "battery discharge energy total"
+            )
+            city_optimized[timestamp] = _finite_sum(
+                city_optimized.get(timestamp, 0.0), grid_import, "city optimized grid demand"
             )
 
     results.sort(key=lambda item: (item.interval.timestamp, item.interval.zone))
     savings = baseline_cost - optimized_cost
-    final_battery_soc = math.fsum(states.values())
+    final_battery_soc = _finite_value(
+        math.fsum(states.values()), "total final battery state of charge"
+    )
+    equivalent_full_cycles = (
+        _finite_value(
+            discharged_energy / total_battery_capacity,
+            "equivalent full cycles",
+        )
+        if total_battery_capacity > 0.0 else 0.0
+    )
     summary: dict[str, float | int] = {
         "intervals": len(results), "zones": len(zones), "interval_hours": interval_hours,
         "baseline_grid_energy_kwh": baseline_energy, "optimized_grid_energy_kwh": optimized_energy,
@@ -389,9 +462,6 @@ def optimize_city(
         "battery_energy_capacity_kwh": total_battery_capacity,
         "initial_battery_state_of_charge_kwh": initial_battery_soc,
         "final_battery_state_of_charge_kwh": final_battery_soc,
-        "equivalent_full_cycles": (
-            discharged_energy / total_battery_capacity
-            if total_battery_capacity > 0.0 else 0.0
-        ),
+        "equivalent_full_cycles": equivalent_full_cycles,
     }
     return results, summary

@@ -264,6 +264,19 @@ class OptimizationTests(unittest.TestCase):
         with self.assertRaisesRegex(CEDONError, "duplicate timestamp"):
             optimize_city(rows)
 
+
+    def test_extreme_finite_inputs_that_overflow_cost_are_rejected(self) -> None:
+        extreme = EnergyInterval(
+            timestamp="2026-01-01T00:00:00Z", zone="A",
+            demand_kw=1e308, renewable_kw=0, price_per_kwh=1e308,
+        )
+        with self.assertRaisesRegex(CEDONError, "baseline cost.*finite numeric range"):
+            optimize_city([extreme])
+
+    def test_tiny_interval_that_underflows_energy_factor_is_rejected(self) -> None:
+        with self.assertRaisesRegex(CEDONError, "too small"):
+            optimize_city([interval(0, 1, 1)], interval_hours=5e-324)
+
     def test_invalid_settings_rejected(self) -> None:
         with self.assertRaisesRegex(CEDONError, "positive"):
             optimize_city([interval(0, 2, 1)], interval_hours=0)

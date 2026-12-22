@@ -227,6 +227,16 @@ std::vector<Interval> load_csv(const std::string& path) {
     return rows;
 }
 
+double finite_value(double value, const std::string& label) {
+    if (!std::isfinite(value))
+        throw std::runtime_error(label + " exceeds the finite numeric range");
+    return value;
+}
+
+double finite_sum(double total, double value, const std::string& label) {
+    return finite_value(total + value, label);
+}
+
 double quantile(std::vector<double> values, double q) {
     std::sort(values.begin(), values.end());
     if (values.empty()) return 0.0;
@@ -303,7 +313,10 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
     for (const auto& row : rows) {
         zones[row.zone].push_back(row);
         rows_by_timestamp[row.timestamp][row.zone] = row;
-        city_base[row.timestamp] += std::max(0.0, row.demand - row.renewable);
+        city_base[row.timestamp] = finite_sum(
+            city_base[row.timestamp], std::max(0.0, row.demand - row.renewable),
+            "city baseline grid demand"
+        );
     }
 
     double baseline_peak = 0.0;
@@ -311,6 +324,11 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
     double base_cost = 0.0, opt_cost = 0.0, base_energy = 0.0, opt_energy = 0.0;
     double renewable_energy = 0.0, charge_energy = 0.0, discharge_energy = 0.0;
     double total_battery_capacity = 0.0, initial_battery_soc = 0.0;
+    const double energy_factor = finite_value(
+        o.interval_hours * o.efficiency, "interval energy conversion factor"
+    );
+    if (energy_factor <= 0.0)
+        throw std::runtime_error("interval-hours is too small for the selected efficiency");
     std::map<std::string, double> low_price, high_price, peak_load, state;
     std::vector<Result> results;
 
@@ -327,8 +345,14 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
         high_price[item.first] = quantile(prices, o.discharge_quantile);
         peak_load[item.first] = quantile(loads, o.peak_quantile);
         state[item.first] = zone_rows.front().initial_soc;
-        total_battery_capacity += zone_rows.front().capacity;
-        initial_battery_soc += zone_rows.front().initial_soc;
+        total_battery_capacity = finite_sum(
+            total_battery_capacity, zone_rows.front().capacity,
+            "total battery energy capacity"
+        );
+        initial_battery_soc = finite_sum(
+            initial_battery_soc, zone_rows.front().initial_soc,
+            "total initial battery state of charge"
+        );
     }
 
     struct Action {
@@ -353,8 +377,10 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
             const double surplus = std::max(0.0, row.renewable - row.demand);
             const double current_state = state[zone];
             double charge = std::min({surplus, row.max_charge,
-                std::max(0.0, row.capacity - current_state) / (o.interval_hours * o.efficiency)});
-            double state_after_action = current_state + charge * o.interval_hours * o.efficiency;
+                std::max(0.0, row.capacity - current_state) / energy_factor});
+            double state_after_action = finite_value(
+                current_state + charge * energy_factor, "battery state of charge"
+            );
             double discharge = 0.0;
             double grid_charge_request = 0.0;
             const bool low_signal = row.price <= low_price[zone] + 1e-12;
@@ -363,11 +389,15 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
 
             if (charge <= 1e-12 && ((high_signal && !low_signal) || peak_signal)) {
                 discharge = std::min({row.max_discharge, net,
-                    current_state * o.efficiency / o.interval_hours});
-                state_after_action = current_state - discharge * o.interval_hours / o.efficiency;
+                    finite_value(current_state * o.efficiency / o.interval_hours,
+                                 "available battery discharge power")});
+                state_after_action = finite_value(
+                    current_state - discharge * o.interval_hours / o.efficiency,
+                    "battery state of charge"
+                );
             } else if (charge <= 1e-12 && low_signal && !high_signal) {
                 grid_charge_request = std::min(row.max_charge,
-                    std::max(0.0, row.capacity - current_state) / (o.interval_hours * o.efficiency));
+                    std::max(0.0, row.capacity - current_state) / energy_factor);
                 total_grid_charge_request += grid_charge_request;
             }
             actions.emplace(zone, Action{row, charge, discharge,
@@ -384,28 +414,49 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
             const Interval& row = action.input;
             const double grid_charge = action.grid_charge_request * allocation_ratio;
             action.charge += grid_charge;
-            double final_state = action.state_after_action
-                + grid_charge * o.interval_hours * o.efficiency;
+            double final_state = finite_value(
+                action.state_after_action + grid_charge * energy_factor,
+                "battery state of charge"
+            );
             final_state = std::min(row.capacity, std::max(0.0, final_state));
             state[zone] = final_state;
 
             const double net = std::max(0.0, row.demand - row.renewable);
-            const double grid_import = std::max(0.0,
-                row.demand + action.charge - row.renewable - action.discharge);
-            const double grid_export = std::max(0.0,
-                row.renewable - row.demand - action.charge);
-            const double row_base_cost = net * o.interval_hours * row.price;
-            const double row_opt_cost = grid_import * o.interval_hours * row.price;
+            const double grid_import = finite_value(std::max(0.0,
+                row.demand + action.charge - row.renewable - action.discharge), "grid import");
+            const double grid_export = finite_value(std::max(0.0,
+                row.renewable - row.demand - action.charge), "grid export");
+            const double row_base_cost = finite_value(
+                net * o.interval_hours * row.price, "baseline cost"
+            );
+            const double row_opt_cost = finite_value(
+                grid_import * o.interval_hours * row.price, "optimized cost"
+            );
+            const double baseline_interval_energy = finite_value(
+                net * o.interval_hours, "baseline grid energy"
+            );
+            const double optimized_interval_energy = finite_value(
+                grid_import * o.interval_hours, "optimized grid energy"
+            );
+            const double renewable_interval_energy = finite_value(
+                row.renewable * o.interval_hours, "renewable generation energy"
+            );
+            const double charge_interval_energy = finite_value(
+                action.charge * o.interval_hours, "battery charge energy"
+            );
+            const double discharge_interval_energy = finite_value(
+                action.discharge * o.interval_hours, "battery discharge energy"
+            );
             results.push_back({row, net, grid_import, grid_export, action.charge,
                                action.discharge, final_state, row_base_cost, row_opt_cost});
-            base_cost += row_base_cost;
-            opt_cost += row_opt_cost;
-            base_energy += net * o.interval_hours;
-            opt_energy += grid_import * o.interval_hours;
-            renewable_energy += row.renewable * o.interval_hours;
-            charge_energy += action.charge * o.interval_hours;
-            discharge_energy += action.discharge * o.interval_hours;
-            city_opt[timestamp] += grid_import;
+            base_cost = finite_sum(base_cost, row_base_cost, "baseline cost total");
+            opt_cost = finite_sum(opt_cost, row_opt_cost, "optimized cost total");
+            base_energy = finite_sum(base_energy, baseline_interval_energy, "baseline grid energy total");
+            opt_energy = finite_sum(opt_energy, optimized_interval_energy, "optimized grid energy total");
+            renewable_energy = finite_sum(renewable_energy, renewable_interval_energy, "renewable generation total");
+            charge_energy = finite_sum(charge_energy, charge_interval_energy, "battery charge energy total");
+            discharge_energy = finite_sum(discharge_energy, discharge_interval_energy, "battery discharge energy total");
+            city_opt[timestamp] = finite_sum(city_opt[timestamp], grid_import, "city optimized grid demand");
         }
     }
 
@@ -414,7 +465,13 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
     });
     double optimized_peak = 0.0, final_battery_soc = 0.0;
     for (const auto& item : city_opt) optimized_peak = std::max(optimized_peak, item.second);
-    for (const auto& item : state) final_battery_soc += item.second;
+    for (const auto& item : state)
+        final_battery_soc = finite_sum(
+            final_battery_soc, item.second, "total final battery state of charge"
+        );
+    const double equivalent_full_cycles = total_battery_capacity > 0.0
+        ? finite_value(discharge_energy / total_battery_capacity, "equivalent full cycles")
+        : 0.0;
 
     summary = {
         {"intervals", static_cast<double>(results.size())},
@@ -434,8 +491,7 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
         {"battery_energy_capacity_kwh", total_battery_capacity},
         {"initial_battery_state_of_charge_kwh", initial_battery_soc},
         {"final_battery_state_of_charge_kwh", final_battery_soc},
-        {"equivalent_full_cycles", total_battery_capacity > 0.0
-            ? discharge_energy / total_battery_capacity : 0.0}
+        {"equivalent_full_cycles", equivalent_full_cycles}
     };
     return results;
 }

@@ -11,6 +11,7 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Apply equivalent timestamp, timezone and duplicate-instant validation to direct Python API callers.
 - [x] Accept UTF-8 BOM and padded header names consistently in Python and C++.
 - [x] Protect the C++ CLI from input/output path aliases and test the guard.
+- [x] Reject arithmetic overflow from extreme but individually finite inputs.
 - [x] Implement multi-zone renewable and battery dispatch with battery capacity, power and efficiency constraints.
 - [x] Prevent low-price grid charging from increasing the modeled city peak above its baseline.
 - [x] Allocate shared city charging headroom pro rata across eligible zones.
