@@ -1,0 +1,48 @@
+# CEDON implementation plan
+
+## Purpose
+
+Deliver a dependable, auditable command-line planning tool for city-scale electricity demand and battery dispatch. The repository name is interpreted as a multi-zone energy demand optimization project. The implementation remains a local/offline planning application and does not add unrelated web, database, forecasting, or grid-control features.
+
+## Definition of done
+
+- [x] Define a documented interval-level CSV input contract.
+- [x] Validate required fields, numeric bounds, timestamps, timezone consistency, aligned zone intervals, and fixed per-zone battery configuration.
+- [x] Implement multi-zone renewable and battery dispatch with battery capacity, power and efficiency constraints.
+- [x] Prevent low-price grid charging from increasing the modeled city peak above its baseline.
+- [x] Produce dispatch-level CSV and city-summary JSON outputs.
+- [x] Provide both Python and C++17 command-line implementations.
+- [x] Add unit, CLI and native CTest coverage for core behavior and invalid inputs.
+- [x] Add CI for supported Python versions, C++ build/tests and lint.
+- [x] Document installation, configuration, use, architecture, limitations, security and troubleshooting.
+- [x] Keep generated reports, build outputs, local environments and secrets out of version control.
+- [ ] Run a fresh network clone and repeat verification from only the README instructions. The execution environment could not resolve GitHub hostnames, so this environment-level check remains pending.
+- [ ] Confirm the GitHub Actions workflow passes on the pushed default branch.
+- [ ] Create the requested backup Git tag. The connected GitHub interface exposes branch creation but no tag creation action.
+- [ ] Create a release tag after all checks pass. The connected GitHub interface exposes no release or tag creation action.
+
+## Prioritized milestones
+
+### M1 — Safe baseline and repository assessment
+Preserve the initial commit, inspect all source and repository metadata, and record the starting limitations.
+
+### M2 — Core energy dispatch
+Implement input validation, a deterministic dispatch model, battery accounting, multi-zone city aggregation and outputs in Python and C++17.
+
+### M3 — Verification and automation
+Add repeatable Python and CTest suites, cross-language sample comparison, packaging metadata, secure ignore rules and GitHub Actions checks.
+
+### M4 — Operator documentation
+Document the data contract, algorithm, assumptions, limitations, local setup, troubleshooting and project status.
+
+### M5 — Final repository verification
+Re-read the pushed tree, inspect workflow results, and resolve any failures. Fresh network cloning and Git tags remain dependent on unavailable environment or connector capabilities.
+
+## Design decisions
+
+- **Offline first:** no API keys, external data services, cloud services or runtime dependencies are needed.
+- **Synthetic sample:** a small deterministic fixture demonstrates the workflow without implying access to real utility data.
+- **Transparent heuristic:** explainable quantile-based rules are appropriate for an initial planning engine. The documentation avoids claiming a mathematical optimum.
+- **Aligned intervals:** city peak calculations require the same interval set in every zone.
+- **Conservative charging:** city-wide headroom caps grid charging to avoid increasing the baseline peak.
+- **No deployment invention:** this repository is a CLI application with no existing hosted service configuration; no paid or unrelated platform was added.
