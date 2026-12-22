@@ -21,8 +21,7 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Keep generated reports, build outputs, local environments and secrets out of version control.
 - [x] Verify a fresh GitHub-hosted Actions checkout against the README workflow: the runner checked out the branch, installed the Python package, ran the installed CLI, executed tests and the sample scenario, and built/tested C++17. A direct clone from the local execution container was unavailable because its DNS could not resolve GitHub.
 - [x] Confirm the GitHub Actions workflow passes on the pushed default branch, including package installation, CLI smoke test, the Python 3.10–3.13 matrix, Ruff, C++ build and CTest.
-- [ ] Create the requested backup Git tag. The connected GitHub interface exposes branch creation but no tag creation action.
-- [ ] Create a release tag after all checks pass. The connected GitHub interface exposes no release or tag creation action.
+- [ ] Verify the post-CI GitHub Actions release workflow creates backup-before-agent at the untouched original commit and v1.1.0 at the exact CI-tested release commit, then publishes the GitHub release.
 
 ## Prioritized milestones
 

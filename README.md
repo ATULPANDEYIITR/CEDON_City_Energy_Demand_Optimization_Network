@@ -2,7 +2,7 @@
 
 CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-level electricity demand, renewable generation, tariff and battery data for multiple city zones. It produces a transparent battery-dispatch schedule and a machine-readable summary so planners can compare a baseline against a heuristic operating scenario.
 
-**Status:** 1.0.0  
+**Status:** 1.1.0  
 **Languages:** Python 3.10+ and C++17  
 **Runtime dependencies:** None for the Python engine; a C++17 compiler and CMake 3.20+ for the native executable.
 
@@ -113,7 +113,7 @@ The dispatch CSV retains the input fields and adds:
 - battery_charge_kw, battery_discharge_kw, and state_of_charge_kwh.
 - baseline_cost and optimized_cost for the interval.
 
-The optional JSON report includes zone and interval counts, baseline and optimized grid energy, renewable generation, battery energy flow, baseline and optimized cost, estimated savings, and baseline and optimized city peak grid demand.
+The optional JSON report includes zone and interval counts, baseline and optimized grid energy, renewable generation, battery energy flow, baseline and optimized cost, estimated savings, baseline and optimized city peak grid demand, total installed battery energy capacity, initial and final battery state of charge, and equivalent full cycles (total discharged energy divided by total installed capacity).
 
 Results are written atomically by the Python CLI so a failed write does not leave a partially written output file. The C++ executable reports an error and returns a non-zero exit code for invalid input or file failures.
 

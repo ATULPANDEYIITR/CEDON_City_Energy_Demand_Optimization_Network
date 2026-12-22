@@ -14,7 +14,7 @@
 #include <vector>
 
 namespace {
-constexpr const char* kVersion = "1.0.0";
+constexpr const char* kVersion = "1.1.0";
 const std::vector<std::string> kRequired = {
     "timestamp", "zone", "demand_kw", "renewable_kw", "price_per_kwh",
     "battery_capacity_kwh", "battery_initial_soc_kwh",
