@@ -41,6 +41,8 @@ Last updated: 2026-12-22
 - 46675fdad3bef79f75baaf5d8aef93ccd2bdae5d — fix: harden timestamp and CSV input validation
 - 5ecd63615b65597b7c369cd778ccbf32c7cbc0ca — fix: reject arithmetic overflow in energy dispatch
 - bac63a8a7834f55386ad238c3fe2da291a3da862 — test: exercise representable energy-factor underflow
+- a21c2e0016955db0b4581cb9940bf8eb5abbed97 — chore(release): prepare CEDON v1.1.1 safety hardening
+- 61a105b1cee6d1f220e07ebfd62f596a01882863 — chore(release): publish CEDON v1.1.1 safety hardening
 
 ## Sample scenario (synthetic data only)
 
@@ -91,4 +93,13 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Added 1.1.1 changelog and release notes.
 - [x] Extended parity checks to compare invalid-input rejection across both implementations.
 - [x] Release candidate passed CI on commit a21c2e0016955db0b4581cb9940bf8eb5abbed97: 34 Python tests on Python 3.10–3.13, Ruff, C++17 build, nine CTest cases and valid/invalid Python/C++ parity. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089014875.
-- [ ] Publish v1.1.1 tag and GitHub Release after the release commit passes CI.
+- [x] Created Git tag `v1.1.1` at CI-passed release commit `61a105b1cee6d1f220e07ebfd62f596a01882863`.
+- [x] Published GitHub Release [CEDON v1.1.1](https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/releases/tag/v1.1.1); publisher workflow passed: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089627412.
+
+## Final state
+
+- [x] The `backup-before-agent` tag and branch both still point to the original commit `f5ce59c9179390dcfb5cacfaa20d3885c0d2fe2a`.
+- [x] The `v1.1.0` tag remains on its original release commit.
+- [x] The `v1.1.1` tag and GitHub Release point to the validated `61a105b1cee6d1f220e07ebfd62f596a01882863` release commit.
+- [x] Release CI passed on Python 3.10–3.13, Ruff, C++17, nine CTest scenarios and valid/invalid Python/C++ parity. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089322183.
+- [x] Release publisher completed successfully. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089627412.

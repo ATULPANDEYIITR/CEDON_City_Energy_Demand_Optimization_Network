@@ -30,7 +30,7 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Create backup-before-agent tag at the untouched original commit.
 - [x] Create v1.1.0 tag at the CI-tested release commit and publish the GitHub Release.
 - [x] Verify the post-CI release workflow and final v1.1.0 release metadata.
-- [ ] Publish and verify the v1.1.1 patch release after the release commit CI checks pass.
+- [x] Publish and verify the v1.1.1 patch release after the release commit CI checks pass.
 
 ## Prioritized milestones
 
