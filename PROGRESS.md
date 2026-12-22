@@ -19,6 +19,7 @@ Last updated: 2026-12-22
 - [x] Local baseline comparison: Python and C++ sample summaries agree within numerical tolerance.
 - [x] Local validation: 24/24 Python tests passed; CTest 4/4 passed; C++ release build passed; Python bytecode compilation passed; package installation and installed CLI smoke check passed.
 - [x] Remote CI passed on the final implementation/CI commit: Python 3.10–3.13 package install, CLI smoke, 24 tests and sample run; Ruff; C++17 build and all four CTest checks. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51082981388.
+- [x] Follow-up improvement: pro-rata multi-zone grid-charge allocation, aggregate battery lifecycle metrics, a multi-zone fairness fixture, and cross-language output parity checks.
 - [x] Local whitespace diff check and basic secret-pattern scan passed.
 - [x] Pushed core feature, test/CI, documentation and Ruff remediation commits directly to main.
 
@@ -55,5 +56,6 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - Keep the project offline and CLI-based because the repository had no web service or deployment configuration.
 - Do not claim global optimality; the dispatch is a transparent heuristic.
 - Do not treat synthetic example performance as a real operational result.
+- Keep zone dispatch independent of zone identifier ordering; city charging headroom is shared proportionally.
 - Final CI run completed successfully; the workflow now verifies the package installation and README execution path.
 - No live deployment URL is applicable to the current command-line application.

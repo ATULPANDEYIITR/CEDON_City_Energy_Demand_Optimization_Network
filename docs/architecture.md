@@ -29,8 +29,8 @@ Battery dispatch with city-wide charging headroom
 1. **Read and validate.** Confirm required columns, parse finite non-negative values, validate ISO 8601 timestamp shape and calendar validity, check timezone consistency, reject duplicate zone timestamps, enforce fixed battery configuration, and require aligned interval sets across zones.
 2. **Establish baseline.** Compute each zone's net grid demand as the non-negative difference between demand and local renewable generation. Aggregate this by timestamp to obtain the city baseline peak.
 3. **Derive thresholds.** For each zone, compute low/high price quantiles and a peak net-load quantile from the supplied horizon.
-4. **Dispatch storage.** Charge from renewable surplus first. Consider grid charging in lower-price intervals only where tariff quantiles are distinct. Cap grid charging by battery state/power and remaining city-wide peak headroom. Discharge on a distinct high-price signal or zone peak-load signal, bounded by demand and battery limits.
-5. **Aggregate and export.** Calculate grid import/export, state of charge, interval cost and city summary metrics. Python writes files atomically.
+4. **Dispatch storage.** Charge from renewable surplus first. Consider grid charging in lower-price intervals only where tariff quantiles are distinct. Calculate eligible grid-charge requests for all zones at a timestamp, then allocate the remaining city-wide peak headroom pro rata by requested power. This removes alphabetical zone priority. Discharge on a distinct high-price signal or zone peak-load signal, bounded by demand and battery limits.
+5. **Aggregate and export.** Calculate grid import/export, state of charge, interval cost, aggregate final stored energy and equivalent full cycles. Python writes files atomically.
 
 ## State and efficiency
 

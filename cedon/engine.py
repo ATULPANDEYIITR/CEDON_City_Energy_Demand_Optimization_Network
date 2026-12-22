@@ -229,46 +229,108 @@ def optimize_city(
     charged_energy = discharged_energy = 0.0
     city_baseline: dict[str, float] = {}
     city_optimized: dict[str, float] = {}
-    city_grid_charge: dict[str, float] = {}
     for row in rows:
-        city_baseline[row.timestamp] = city_baseline.get(row.timestamp, 0.0) + max(0.0, row.demand_kw - row.renewable_kw)
+        city_baseline[row.timestamp] = city_baseline.get(row.timestamp, 0.0) + max(
+            0.0, row.demand_kw - row.renewable_kw
+        )
     baseline_city_peak = max(city_baseline.values(), default=0.0)
 
-    for zone in sorted(zones):
-        ordered = sorted(zones[zone], key=lambda item: item.timestamp)
+    ordered_zones = {
+        zone: sorted(zone_rows, key=lambda item: item.timestamp)
+        for zone, zone_rows in zones.items()
+    }
+    zone_thresholds: dict[str, tuple[float, float, float]] = {}
+    states: dict[str, float] = {}
+    total_battery_capacity = 0.0
+    initial_battery_soc = 0.0
+    rows_by_timestamp: dict[str, dict[str, EnergyInterval]] = {}
+    for zone, ordered in ordered_zones.items():
         low_price = _quantile((r.price_per_kwh for r in ordered), charge_quantile)
         high_price = _quantile((r.price_per_kwh for r in ordered), discharge_quantile)
-        peak_load = _quantile((max(0.0, r.demand_kw - r.renewable_kw) for r in ordered), peak_quantile)
-        state = ordered[0].battery_initial_soc_kwh
+        peak_load = _quantile(
+            (max(0.0, r.demand_kw - r.renewable_kw) for r in ordered),
+            peak_quantile,
+        )
+        zone_thresholds[zone] = (low_price, high_price, peak_load)
+        states[zone] = ordered[0].battery_initial_soc_kwh
+        total_battery_capacity += ordered[0].battery_capacity_kwh
+        initial_battery_soc += ordered[0].battery_initial_soc_kwh
         for row in ordered:
+            rows_by_timestamp.setdefault(row.timestamp, {})[zone] = row
+
+    # Process each city interval as a batch. Grid-charging headroom is shared
+    # pro rata across all eligible zones, avoiding alphabetical-zone priority.
+    for timestamp in sorted(city_baseline):
+        actions: dict[str, tuple[EnergyInterval, float, float, float, float]] = {}
+        total_grid_charge_request = 0.0
+        for zone in sorted(ordered_zones):
+            row = rows_by_timestamp[timestamp][zone]
             net = max(0.0, row.demand_kw - row.renewable_kw)
             surplus = max(0.0, row.renewable_kw - row.demand_kw)
-            charge = min(surplus, row.battery_max_charge_kw,
-                         max(0.0, row.battery_capacity_kwh - state) / (interval_hours * efficiency))
-            state += charge * interval_hours * efficiency
+            state = states[zone]
+            charge = min(
+                surplus,
+                row.battery_max_charge_kw,
+                max(0.0, row.battery_capacity_kwh - state)
+                / (interval_hours * efficiency),
+            )
+            state_after_action = state + charge * interval_hours * efficiency
             discharge = 0.0
+            grid_charge_request = 0.0
+            low_price, high_price, peak_load = zone_thresholds[zone]
             low_signal = row.price_per_kwh <= low_price + 1e-12
             high_signal = row.price_per_kwh >= high_price - 1e-12
             peak_signal = net > 0 and net >= peak_load - 1e-12
+
             if charge <= 1e-12 and ((high_signal and not low_signal) or peak_signal):
-                discharge = min(row.battery_max_discharge_kw, net, state * efficiency / interval_hours)
-                state -= discharge * interval_hours / efficiency
+                discharge = min(
+                    row.battery_max_discharge_kw,
+                    net,
+                    state * efficiency / interval_hours,
+                )
+                state_after_action = state - discharge * interval_hours / efficiency
             elif charge <= 1e-12 and low_signal and not high_signal:
-                headroom = max(0.0, baseline_city_peak - city_baseline.get(row.timestamp, 0.0)
-                               - city_grid_charge.get(row.timestamp, 0.0))
-                grid_charge = min(row.battery_max_charge_kw,
-                                  max(0.0, row.battery_capacity_kwh - state) / (interval_hours * efficiency),
-                                  headroom)
-                charge += grid_charge
-                state += grid_charge * interval_hours * efficiency
-                city_grid_charge[row.timestamp] = city_grid_charge.get(row.timestamp, 0.0) + grid_charge
+                grid_charge_request = min(
+                    row.battery_max_charge_kw,
+                    max(0.0, row.battery_capacity_kwh - state)
+                    / (interval_hours * efficiency),
+                )
+                total_grid_charge_request += grid_charge_request
+
+            actions[zone] = (
+                row, charge, discharge, state_after_action, grid_charge_request
+            )
+
+        city_headroom = max(0.0, baseline_city_peak - city_baseline[timestamp])
+        allocation_ratio = (
+            min(1.0, city_headroom / total_grid_charge_request)
+            if total_grid_charge_request > 0.0
+            else 0.0
+        )
+
+        for zone in sorted(actions):
+            row, charge, discharge, state, request = actions[zone]
+            grid_charge = request * allocation_ratio
+            charge += grid_charge
+            state += grid_charge * interval_hours * efficiency
             state = min(row.battery_capacity_kwh, max(0.0, state))
-            grid_import = max(0.0, row.demand_kw + charge - row.renewable_kw - discharge)
-            grid_export = max(0.0, row.renewable_kw - row.demand_kw - charge)
+            states[zone] = state
+
+            net = max(0.0, row.demand_kw - row.renewable_kw)
+            grid_import = max(
+                0.0, row.demand_kw + charge - row.renewable_kw - discharge
+            )
+            grid_export = max(
+                0.0, row.renewable_kw - row.demand_kw - charge
+            )
             base_cost = net * interval_hours * row.price_per_kwh
             opt_cost = grid_import * interval_hours * row.price_per_kwh
-            results.append(DispatchResult(row, net, grid_import, grid_export, charge, discharge,
-                                          state, base_cost, opt_cost))
+            results.append(
+                DispatchResult(
+                    row, net, grid_import, grid_export, charge, discharge,
+                    state, base_cost, opt_cost,
+                )
+            )
             baseline_cost += base_cost
             optimized_cost += opt_cost
             baseline_energy += net * interval_hours
@@ -276,10 +338,13 @@ def optimize_city(
             renewable_energy += row.renewable_kw * interval_hours
             charged_energy += charge * interval_hours
             discharged_energy += discharge * interval_hours
-            city_optimized[row.timestamp] = city_optimized.get(row.timestamp, 0.0) + grid_import
+            city_optimized[timestamp] = (
+                city_optimized.get(timestamp, 0.0) + grid_import
+            )
 
     results.sort(key=lambda item: (item.interval.timestamp, item.interval.zone))
     savings = baseline_cost - optimized_cost
+    final_battery_soc = math.fsum(states.values())
     summary: dict[str, float | int] = {
         "intervals": len(results), "zones": len(zones), "interval_hours": interval_hours,
         "baseline_grid_energy_kwh": baseline_energy, "optimized_grid_energy_kwh": optimized_energy,
@@ -289,5 +354,12 @@ def optimize_city(
         "cost_savings_percent": (savings / baseline_cost * 100.0) if baseline_cost else 0.0,
         "baseline_peak_grid_kw": baseline_city_peak,
         "optimized_peak_grid_kw": max(city_optimized.values(), default=0.0),
+        "battery_energy_capacity_kwh": total_battery_capacity,
+        "initial_battery_state_of_charge_kwh": initial_battery_soc,
+        "final_battery_state_of_charge_kwh": final_battery_soc,
+        "equivalent_full_cycles": (
+            discharged_energy / total_battery_capacity
+            if total_battery_capacity > 0.0 else 0.0
+        ),
     }
     return results, summary

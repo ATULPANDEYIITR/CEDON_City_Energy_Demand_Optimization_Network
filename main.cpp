@@ -266,14 +266,21 @@ Options parse_args(int argc, char** argv) {
 std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o,
                              std::map<std::string, double>& summary) {
     std::map<std::string, std::vector<Interval>> zones;
-    for (const auto& row : rows) zones[row.zone].push_back(row);
-    std::vector<Result> results;
-    std::map<std::string, double> city_base, city_opt, grid_charge_by_time;
-    for (const auto& row : rows) city_base[row.timestamp] += std::max(0.0, row.demand - row.renewable);
+    std::map<std::string, std::map<std::string, Interval>> rows_by_timestamp;
+    std::map<std::string, double> city_base, city_opt;
+    for (const auto& row : rows) {
+        zones[row.zone].push_back(row);
+        rows_by_timestamp[row.timestamp][row.zone] = row;
+        city_base[row.timestamp] += std::max(0.0, row.demand - row.renewable);
+    }
+
     double baseline_peak = 0.0;
     for (const auto& item : city_base) baseline_peak = std::max(baseline_peak, item.second);
     double base_cost = 0.0, opt_cost = 0.0, base_energy = 0.0, opt_energy = 0.0;
     double renewable_energy = 0.0, charge_energy = 0.0, discharge_energy = 0.0;
+    double total_battery_capacity = 0.0, initial_battery_soc = 0.0;
+    std::map<std::string, double> low_price, high_price, peak_load, state;
+    std::vector<Result> results;
 
     for (auto& item : zones) {
         auto& zone_rows = item.second;
@@ -284,55 +291,99 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
             prices.push_back(row.price);
             loads.push_back(std::max(0.0, row.demand - row.renewable));
         }
-        const double low = quantile(prices, o.charge_quantile);
-        const double high = quantile(prices, o.discharge_quantile);
-        const double peak = quantile(loads, o.peak_quantile);
-        double state = zone_rows.front().initial_soc;
-        for (const auto& row : zone_rows) {
+        low_price[item.first] = quantile(prices, o.charge_quantile);
+        high_price[item.first] = quantile(prices, o.discharge_quantile);
+        peak_load[item.first] = quantile(loads, o.peak_quantile);
+        state[item.first] = zone_rows.front().initial_soc;
+        total_battery_capacity += zone_rows.front().capacity;
+        initial_battery_soc += zone_rows.front().initial_soc;
+    }
+
+    struct Action {
+        Interval input;
+        double charge = 0.0;
+        double discharge = 0.0;
+        double state_after_action = 0.0;
+        double grid_charge_request = 0.0;
+    };
+
+    // Allocate city-wide off-peak charging headroom pro rata across all zones.
+    // This makes the dispatch independent of zone naming and map iteration order.
+    for (const auto& time_entry : city_base) {
+        const std::string& timestamp = time_entry.first;
+        std::map<std::string, Action> actions;
+        double total_grid_charge_request = 0.0;
+
+        for (const auto& zone_entry : zones) {
+            const std::string& zone = zone_entry.first;
+            const Interval& row = rows_by_timestamp.at(timestamp).at(zone);
             const double net = std::max(0.0, row.demand - row.renewable);
             const double surplus = std::max(0.0, row.renewable - row.demand);
+            const double current_state = state[zone];
             double charge = std::min({surplus, row.max_charge,
-                std::max(0.0, row.capacity - state) / (o.interval_hours * o.efficiency)});
-            state += charge * o.interval_hours * o.efficiency;
+                std::max(0.0, row.capacity - current_state) / (o.interval_hours * o.efficiency)});
+            double state_after_action = current_state + charge * o.interval_hours * o.efficiency;
             double discharge = 0.0;
-            const bool low_signal = row.price <= low + 1e-12;
-            const bool high_signal = row.price >= high - 1e-12;
-            const bool peak_signal = net > 0.0 && net >= peak - 1e-12;
+            double grid_charge_request = 0.0;
+            const bool low_signal = row.price <= low_price[zone] + 1e-12;
+            const bool high_signal = row.price >= high_price[zone] - 1e-12;
+            const bool peak_signal = net > 0.0 && net >= peak_load[zone] - 1e-12;
+
             if (charge <= 1e-12 && ((high_signal && !low_signal) || peak_signal)) {
-                discharge = std::min({row.max_discharge, net, state * o.efficiency / o.interval_hours});
-                state -= discharge * o.interval_hours / o.efficiency;
+                discharge = std::min({row.max_discharge, net,
+                    current_state * o.efficiency / o.interval_hours});
+                state_after_action = current_state - discharge * o.interval_hours / o.efficiency;
             } else if (charge <= 1e-12 && low_signal && !high_signal) {
-                const double headroom = std::max(0.0, baseline_peak - city_base[row.timestamp]
-                                                       - grid_charge_by_time[row.timestamp]);
-                const double grid_charge = std::min({row.max_charge,
-                    std::max(0.0, row.capacity - state) / (o.interval_hours * o.efficiency),
-                    headroom});
-                charge += grid_charge;
-                state += grid_charge * o.interval_hours * o.efficiency;
-                grid_charge_by_time[row.timestamp] += grid_charge;
+                grid_charge_request = std::min(row.max_charge,
+                    std::max(0.0, row.capacity - current_state) / (o.interval_hours * o.efficiency));
+                total_grid_charge_request += grid_charge_request;
             }
-            state = std::min(row.capacity, std::max(0.0, state));
-            const double grid_import = std::max(0.0, row.demand + charge - row.renewable - discharge);
-            const double grid_export = std::max(0.0, row.renewable - row.demand - charge);
+            actions.emplace(zone, Action{row, charge, discharge,
+                                         state_after_action, grid_charge_request});
+        }
+
+        const double city_headroom = std::max(0.0, baseline_peak - time_entry.second);
+        const double allocation_ratio = total_grid_charge_request > 0.0
+            ? std::min(1.0, city_headroom / total_grid_charge_request) : 0.0;
+
+        for (auto& action_entry : actions) {
+            const std::string& zone = action_entry.first;
+            Action& action = action_entry.second;
+            const Interval& row = action.input;
+            const double grid_charge = action.grid_charge_request * allocation_ratio;
+            action.charge += grid_charge;
+            double final_state = action.state_after_action
+                + grid_charge * o.interval_hours * o.efficiency;
+            final_state = std::min(row.capacity, std::max(0.0, final_state));
+            state[zone] = final_state;
+
+            const double net = std::max(0.0, row.demand - row.renewable);
+            const double grid_import = std::max(0.0,
+                row.demand + action.charge - row.renewable - action.discharge);
+            const double grid_export = std::max(0.0,
+                row.renewable - row.demand - action.charge);
             const double row_base_cost = net * o.interval_hours * row.price;
             const double row_opt_cost = grid_import * o.interval_hours * row.price;
-            results.push_back({row, net, grid_import, grid_export, charge, discharge,
-                               state, row_base_cost, row_opt_cost});
+            results.push_back({row, net, grid_import, grid_export, action.charge,
+                               action.discharge, final_state, row_base_cost, row_opt_cost});
             base_cost += row_base_cost;
             opt_cost += row_opt_cost;
             base_energy += net * o.interval_hours;
             opt_energy += grid_import * o.interval_hours;
             renewable_energy += row.renewable * o.interval_hours;
-            charge_energy += charge * o.interval_hours;
-            discharge_energy += discharge * o.interval_hours;
-            city_opt[row.timestamp] += grid_import;
+            charge_energy += action.charge * o.interval_hours;
+            discharge_energy += action.discharge * o.interval_hours;
+            city_opt[timestamp] += grid_import;
         }
     }
+
     std::sort(results.begin(), results.end(), [](const Result& a, const Result& b) {
         return std::tie(a.input.timestamp, a.input.zone) < std::tie(b.input.timestamp, b.input.zone);
     });
-    double optimized_peak = 0.0;
+    double optimized_peak = 0.0, final_battery_soc = 0.0;
     for (const auto& item : city_opt) optimized_peak = std::max(optimized_peak, item.second);
+    for (const auto& item : state) final_battery_soc += item.second;
+
     summary = {
         {"intervals", static_cast<double>(results.size())},
         {"zones", static_cast<double>(zones.size())},
@@ -347,7 +398,12 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
         {"cost_savings", base_cost - opt_cost},
         {"cost_savings_percent", base_cost > 0.0 ? (base_cost - opt_cost) / base_cost * 100.0 : 0.0},
         {"baseline_peak_grid_kw", baseline_peak},
-        {"optimized_peak_grid_kw", optimized_peak}
+        {"optimized_peak_grid_kw", optimized_peak},
+        {"battery_energy_capacity_kwh", total_battery_capacity},
+        {"initial_battery_state_of_charge_kwh", initial_battery_soc},
+        {"final_battery_state_of_charge_kwh", final_battery_soc},
+        {"equivalent_full_cycles", total_battery_capacity > 0.0
+            ? discharge_energy / total_battery_capacity : 0.0}
     };
     return results;
 }

@@ -142,6 +142,52 @@ class OptimizationTests(unittest.TestCase):
         self.assertGreater(results[0].battery_charge_kw, 0)
         self.assertAlmostEqual(results[0].grid_import_kw, 0)
 
+
+    def test_city_grid_charging_is_shared_pro_rata(self) -> None:
+        rows = [
+            interval(0, 5, 1, capacity=100, charge=10, discharge=10, zone="A"),
+            interval(1, 10, 10, capacity=100, charge=10, discharge=10, zone="A"),
+            interval(0, 5, 1, capacity=100, charge=10, discharge=10, zone="B"),
+            interval(1, 10, 10, capacity=100, charge=10, discharge=10, zone="B"),
+        ]
+        results, summary = optimize_city(rows)
+        low_price_dispatch = {
+            item.interval.zone: item.battery_charge_kw
+            for item in results if item.interval.timestamp.endswith("00:00:00Z")
+        }
+        self.assertAlmostEqual(low_price_dispatch["A"], 5.0)
+        self.assertAlmostEqual(low_price_dispatch["B"], 5.0)
+        self.assertLessEqual(
+            summary["optimized_peak_grid_kw"],
+            summary["baseline_peak_grid_kw"] + 1e-9,
+        )
+
+    def test_city_grid_charging_is_independent_of_input_row_order(self) -> None:
+        rows = [
+            interval(0, 5, 1, capacity=100, charge=10, discharge=10, zone="A"),
+            interval(1, 10, 10, capacity=100, charge=10, discharge=10, zone="A"),
+            interval(0, 5, 1, capacity=100, charge=10, discharge=10, zone="B"),
+            interval(1, 10, 10, capacity=100, charge=10, discharge=10, zone="B"),
+        ]
+        first, first_summary = optimize_city(rows)
+        second, second_summary = optimize_city(list(reversed(rows)))
+        for left, right in zip(first, second):
+            self.assertEqual(left.interval.zone, right.interval.zone)
+            self.assertEqual(left.interval.timestamp, right.interval.timestamp)
+            self.assertAlmostEqual(left.battery_charge_kw, right.battery_charge_kw)
+            self.assertAlmostEqual(left.battery_discharge_kw, right.battery_discharge_kw)
+            self.assertAlmostEqual(left.state_of_charge_kwh, right.state_of_charge_kwh)
+        self.assertAlmostEqual(first_summary["optimized_cost"], second_summary["optimized_cost"])
+
+    def test_battery_lifecycle_metrics_are_reported(self) -> None:
+        _, summary = optimize_city([
+            interval(0, 2, 1), interval(1, 10, 10)
+        ])
+        self.assertEqual(summary["battery_energy_capacity_kwh"], 10)
+        self.assertEqual(summary["initial_battery_state_of_charge_kwh"], 0)
+        self.assertGreaterEqual(summary["final_battery_state_of_charge_kwh"], 0)
+        self.assertGreater(summary["equivalent_full_cycles"], 0)
+
     def test_city_peak_aggregates_zones(self) -> None:
         rows = [
             interval(0, 10, 5, capacity=0, charge=0, discharge=0, zone="A"),

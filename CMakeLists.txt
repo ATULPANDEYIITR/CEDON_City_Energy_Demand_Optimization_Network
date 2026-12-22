@@ -24,3 +24,7 @@ add_test(NAME cpp_rejects_invalid_calendar_date COMMAND cedon_cpp
     --input ${CMAKE_SOURCE_DIR}/examples/invalid_timestamp.csv
     --output ${CMAKE_BINARY_DIR}/invalid-timestamp-results.csv)
 set_tests_properties(cpp_rejects_invalid_calendar_date PROPERTIES WILL_FAIL TRUE)
+
+add_test(NAME cpp_fairness_dispatch COMMAND cedon_cpp
+    --input ${CMAKE_SOURCE_DIR}/examples/city_fairness.csv
+    --output ${CMAKE_BINARY_DIR}/cpp-fairness-results.csv)

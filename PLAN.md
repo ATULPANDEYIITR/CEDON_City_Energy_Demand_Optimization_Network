@@ -10,9 +10,12 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Validate required fields, numeric bounds, timestamps, timezone consistency, aligned zone intervals, and fixed per-zone battery configuration.
 - [x] Implement multi-zone renewable and battery dispatch with battery capacity, power and efficiency constraints.
 - [x] Prevent low-price grid charging from increasing the modeled city peak above its baseline.
+- [x] Allocate shared city charging headroom pro rata across eligible zones.
+- [x] Report aggregate battery capacity, initial/final state of charge and equivalent full cycles.
 - [x] Produce dispatch-level CSV and city-summary JSON outputs.
 - [x] Provide both Python and C++17 command-line implementations.
 - [x] Add unit, CLI and native CTest coverage for core behavior and invalid inputs.
+- [x] Compare Python and C++ summary metrics and dispatch rows on the sample and fairness scenarios.
 - [x] Add CI for supported Python versions, C++ build/tests and lint.
 - [x] Document installation, configuration, use, architecture, limitations, security and troubleshooting.
 - [x] Keep generated reports, build outputs, local environments and secrets out of version control.

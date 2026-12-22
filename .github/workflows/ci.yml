@@ -35,17 +35,25 @@ jobs:
         run: cedon --input examples/city_load.csv --output build/dispatch-results.csv --report build/summary.json
 
   cpp:
-    name: C++17 build and tests
+    name: C++17 build, tests and cross-language parity
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
-      - name: Configure
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install Python package
+        run: python -m pip install .
+      - name: Configure CMake
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
       - name: Build
         run: cmake --build build --parallel 2
       - name: Run CTest
         run: ctest --test-dir build --output-on-failure
+      - name: Compare Python and C++ implementations
+        run: python tests/check_cpp_parity.py build/cedon_cpp
 
   lint:
     name: Python lint
