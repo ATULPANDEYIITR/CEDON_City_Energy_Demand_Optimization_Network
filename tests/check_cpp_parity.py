@@ -74,6 +74,35 @@ def compare(scenario: Path, binary: Path, work: Path, label: str) -> None:
                 raise AssertionError(f"{label}: row {index} field {key} differs")
 
 
+
+
+def compare_rejection(
+    scenario: Path, binary: Path, work: Path, label: str, expected_error: str
+) -> None:
+    python_output = work / f"{label}-python.csv"
+    cpp_output = work / f"{label}-cpp.csv"
+    python_run = subprocess.run(
+        [sys.executable, str(ROOT / "main.py"), "--input", str(scenario),
+         "--output", str(python_output)],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    cpp_run = subprocess.run(
+        [str(binary), "--input", str(scenario), "--output", str(cpp_output)],
+        cwd=ROOT, capture_output=True, text=True, check=False,
+    )
+    if python_run.returncode != 2 or cpp_run.returncode != 2:
+        raise AssertionError(
+            f"{label}: both implementations must reject input with exit code 2; "
+            f"Python={python_run.returncode}, C++={cpp_run.returncode}"
+        )
+    if expected_error not in python_run.stderr or expected_error not in cpp_run.stderr:
+        raise AssertionError(
+            f"{label}: error messages differ or omit {expected_error!r}; "
+            f"Python={python_run.stderr!r}, C++={cpp_run.stderr!r}"
+        )
+    if python_output.exists() or cpp_output.exists():
+        raise AssertionError(f"{label}: a rejected input must not produce output files")
+
 def main() -> int:
     if len(sys.argv) != 2:
         print("usage: check_cpp_parity.py PATH_TO_CEDON_CPP", file=sys.stderr)
@@ -87,6 +116,14 @@ def main() -> int:
         compare(ROOT / "examples" / "city_load.csv", binary, work, "sample")
         compare(ROOT / "examples" / "city_fairness.csv", binary, work, "fairness")
         compare(ROOT / "examples" / "city_bom_headers.csv", binary, work, "bom-headers")
+        compare_rejection(
+            ROOT / "examples" / "invalid_duplicate_equivalent_timestamp.csv",
+            binary, work, "duplicate-instant", "duplicate timestamp",
+        )
+        compare_rejection(
+            ROOT / "examples" / "invalid_overflow.csv",
+            binary, work, "arithmetic-overflow", "finite numeric range",
+        )
     print("Python/C++ parity passed for sample and multi-zone fairness scenarios.")
     return 0
 

@@ -17,7 +17,8 @@ jobs:
       (
         github.event.workflow_run.head_commit.message == 'chore(release): publish CEDON v1.1.0 and preserve backup tag' ||
         github.event.workflow_run.head_commit.message == 'docs: record v1.1.0 release and backup tags' ||
-        github.event.workflow_run.head_commit.message == 'fix(release): correct v1.1.0 release-note publishing'
+        github.event.workflow_run.head_commit.message == 'fix(release): correct v1.1.0 release-note publishing' ||
+        github.event.workflow_run.head_commit.message == 'chore(release): publish CEDON v1.1.1 safety hardening'
       )
     runs-on: ubuntu-latest
     permissions:
@@ -32,6 +33,9 @@ jobs:
             const releaseRun = context.payload.workflow_run;
             const releaseSha = releaseRun.head_sha;
             const backupSha = "f5ce59c9179390dcfb5cacfaa20d3885c0d2fe2a";
+            const releaseVersion = releaseRun.head_commit.message.includes("v1.1.1")
+              ? "1.1.1" : "1.1.0";
+            const releaseTag = "v" + releaseVersion;
 
             async function ensureTag(tagName, targetSha) {
               const refName = "tags/" + tagName;
@@ -75,15 +79,26 @@ jobs:
 
             if (!updateNotes) {
               await ensureTag("backup-before-agent", backupSha);
-              await ensureTag("v1.1.0", releaseSha);
+              await ensureTag(releaseTag, releaseSha);
             }
 
+            const highlights = releaseVersion === "1.1.1"
+              ? [
+                  "- Direct Python API callers receive the same ISO 8601 and timezone validation as CSV users.",
+                  "- Python and C++ normalize padded CSV headers and accept UTF-8 BOM files.",
+                  "- Equivalent duplicate timestamp instants are detected consistently across both implementations.",
+                  "- C++ output-path alias protection and arithmetic overflow guards prevent unsafe or invalid results.",
+                  "- CI tests valid/invalid parity, Python 3.10–3.13, Ruff, C++17 and CTest.",
+                ]
+              : [
+                  "- Pro-rata allocation of city-wide off-peak charging headroom across eligible zones.",
+                  "- Battery capacity, initial/final state of charge and equivalent full-cycle reporting.",
+                  "- Dedicated multi-zone fairness fixture and automated Python/C++ parity checks.",
+                  "- CI validates Python 3.10–3.13, package installation, CLI use, Ruff, C++17 and CTest.",
+                ];
             const body = [
               "## Highlights",
-              "- Pro-rata allocation of city-wide off-peak charging headroom across eligible zones.",
-              "- Battery capacity, initial/final state of charge and equivalent full-cycle reporting.",
-              "- Dedicated multi-zone fairness fixture and automated Python/C++ parity checks.",
-              "- CI validates Python 3.10–3.13, package installation, CLI use, Ruff, C++17 and CTest.",
+              ...highlights,
               "",
               "## Scope",
               "CEDON is an offline planning tool using a transparent deterministic heuristic. It is not a globally optimal solver or a utility control system. Bundled data is synthetic.",
@@ -112,7 +127,7 @@ jobs:
               const existingRelease = await github.rest.repos.getReleaseByTag({
                 owner,
                 repo,
-                tag: "v1.1.0",
+                tag: releaseTag,
               });
               core.info("Release v1.1.0 already exists: " + existingRelease.data.html_url);
             } catch (error) {
@@ -120,9 +135,9 @@ jobs:
               const created = await github.rest.repos.createRelease({
                 owner,
                 repo,
-                tag_name: "v1.1.0",
+                tag_name: releaseTag,
                 target_commitish: releaseSha,
-                name: "CEDON v1.1.0",
+                name: "CEDON v" + releaseVersion,
                 body,
                 draft: false,
                 prerelease: false,

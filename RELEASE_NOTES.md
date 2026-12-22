@@ -1,24 +1,26 @@
-# CEDON v1.1.0
+# CEDON v1.1.1
 
 Released: 2026-12-22
 
 ## Highlights
 
-- Multi-zone off-peak battery charging headroom is shared pro rata across eligible city zones. The result no longer favors zones because of alphabetical identifiers.
-- City summaries report total installed battery energy capacity, initial/final stored energy and equivalent full cycles.
-- A two-zone fairness fixture protects the shared-headroom behavior.
-- CI compares Python and C++ dispatch outputs and summary metrics on both the bundled city sample and the fairness scenario.
-- The CI pipeline installs the Python package and validates the installed command on Python 3.10–3.13, runs Ruff, builds C++17 and executes CTest.
+- Direct Python API callers receive the same ISO 8601 and timezone validation as CSV users.
+- Python and C++ normalize whitespace-padded CSV headers and accept UTF-8 BOM files.
+- Duplicate timestamp instants are detected even when written as equivalent UTC values such as Z and +00:00.
+- The C++ CLI protects against output paths that resolve to the input file.
+- Arithmetic overflow in energy, battery, cost and city aggregation calculations is rejected with explicit errors.
 
 ## Verification
 
-The release candidate passed GitHub Actions on commit dcd75317a8ce866f3dab84e5c7ff822a98e091d5:
-- Python test matrix and package/CLI checks.
+GitHub Actions verifies:
+- Python package installation, CLI smoke test and unit tests on Python 3.10, 3.11, 3.12 and 3.13.
 - Ruff lint.
-- C++17 native build.
-- Five CTest scenarios.
-- Python/C++ parity for sample and city fairness cases.
+- C++17 release build and CTest, including the new validation and collision cases.
+- Python/C++ parity for valid sample, fairness and BOM-header scenarios.
+- Python/C++ matching rejection behavior for equivalent duplicate timestamps and arithmetic overflow.
 
 ## Scope and limitations
 
 CEDON remains an offline command-line planning and education tool. The dispatch algorithm is a deterministic heuristic, not a globally optimal solver. The bundled data is synthetic. It is not a forecasting product, utility control system, or certified operational tool.
+
+Previous release: [CEDON v1.1.0](https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/releases/tag/v1.1.0).

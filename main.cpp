@@ -15,7 +15,7 @@
 #include <vector>
 
 namespace {
-constexpr const char* kVersion = "1.1.0";
+constexpr const char* kVersion = "1.1.1";
 const std::vector<std::string> kRequired = {
     "timestamp", "zone", "demand_kw", "renewable_kw", "price_per_kwh",
     "battery_capacity_kwh", "battery_initial_soc_kwh",
@@ -472,6 +472,11 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
     const double equivalent_full_cycles = total_battery_capacity > 0.0
         ? finite_value(discharge_energy / total_battery_capacity, "equivalent full cycles")
         : 0.0;
+    const double cost_savings = base_cost - opt_cost;
+    const double cost_savings_percent = finite_value(
+        base_cost > 0.0 ? cost_savings / base_cost * 100.0 : 0.0,
+        "cost savings percentage"
+    );
 
     summary = {
         {"intervals", static_cast<double>(results.size())},
@@ -484,8 +489,8 @@ std::vector<Result> optimize(const std::vector<Interval>& rows, const Options& o
         {"battery_discharge_output_kwh", discharge_energy},
         {"baseline_cost", base_cost},
         {"optimized_cost", opt_cost},
-        {"cost_savings", base_cost - opt_cost},
-        {"cost_savings_percent", base_cost > 0.0 ? (base_cost - opt_cost) / base_cost * 100.0 : 0.0},
+        {"cost_savings", cost_savings},
+        {"cost_savings_percent", cost_savings_percent},
         {"baseline_peak_grid_kw", baseline_peak},
         {"optimized_peak_grid_kw", optimized_peak},
         {"battery_energy_capacity_kwh", total_battery_capacity},

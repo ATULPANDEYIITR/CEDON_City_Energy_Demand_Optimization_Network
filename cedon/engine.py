@@ -440,6 +440,10 @@ def optimize_city(
 
     results.sort(key=lambda item: (item.interval.timestamp, item.interval.zone))
     savings = baseline_cost - optimized_cost
+    cost_savings_percent = _finite_value(
+        savings / baseline_cost * 100.0 if baseline_cost else 0.0,
+        "cost savings percentage",
+    )
     final_battery_soc = _finite_value(
         math.fsum(states.values()), "total final battery state of charge"
     )
@@ -456,7 +460,7 @@ def optimize_city(
         "renewable_generation_kwh": renewable_energy, "battery_charge_input_kwh": charged_energy,
         "battery_discharge_output_kwh": discharged_energy, "baseline_cost": baseline_cost,
         "optimized_cost": optimized_cost, "cost_savings": savings,
-        "cost_savings_percent": (savings / baseline_cost * 100.0) if baseline_cost else 0.0,
+        "cost_savings_percent": cost_savings_percent,
         "baseline_peak_grid_kw": baseline_city_peak,
         "optimized_peak_grid_kw": max(city_optimized.values(), default=0.0),
         "battery_energy_capacity_kwh": total_battery_capacity,

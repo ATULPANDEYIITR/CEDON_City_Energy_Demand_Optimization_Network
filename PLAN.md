@@ -12,6 +12,8 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Accept UTF-8 BOM and padded header names consistently in Python and C++.
 - [x] Protect the C++ CLI from input/output path aliases and test the guard.
 - [x] Reject arithmetic overflow from extreme but individually finite inputs.
+- [x] Reject overflow in the derived cost-savings percentage.
+- [x] Compare Python and C++ rejection behavior on invalid duplicate-instant and overflow fixtures.
 - [x] Implement multi-zone renewable and battery dispatch with battery capacity, power and efficiency constraints.
 - [x] Prevent low-price grid charging from increasing the modeled city peak above its baseline.
 - [x] Allocate shared city charging headroom pro rata across eligible zones.
@@ -27,7 +29,8 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Confirm the GitHub Actions workflow passes on the pushed default branch, including package installation, CLI smoke test, the Python 3.10–3.13 matrix, Ruff, C++ build and CTest.
 - [x] Create backup-before-agent tag at the untouched original commit.
 - [x] Create v1.1.0 tag at the CI-tested release commit and publish the GitHub Release.
-- [x] Verify the post-CI release workflow and final release metadata.
+- [x] Verify the post-CI release workflow and final v1.1.0 release metadata.
+- [ ] Publish and verify the v1.1.1 patch release after its CI checks pass.
 
 ## Prioritized milestones
 

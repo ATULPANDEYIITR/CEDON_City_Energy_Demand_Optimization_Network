@@ -38,6 +38,9 @@ Last updated: 2026-12-22
 - 9c8d9e0404cb3cd1db55fa16759327ff8030537b — chore(release): publish CEDON v1.1.0 and preserve backup tag
 - b81ef966e37eeb9bbe4104dcab9bb2445135d23c — docs: record v1.1.0 release and backup tags
 - 85cf4311be5cc16558c05615f85f867d2fd34b69 — fix(release): correct v1.1.0 release-note publishing
+- 46675fdad3bef79f75baaf5d8aef93ccd2bdae5d — fix: harden timestamp and CSV input validation
+- 5ecd63615b65597b7c369cd778ccbf32c7cbc0ca — fix: reject arithmetic overflow in energy dispatch
+- bac63a8a7834f55386ad238c3fe2da291a3da862 — test: exercise representable energy-factor underflow
 
 ## Sample scenario (synthetic data only)
 
@@ -76,8 +79,15 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Reject equivalent duplicate timestamp instants in Python and C++ (for example, the same UTC instant written with Z and +00:00).
 - [x] Add C++ path resolution protection against output paths that alias the input through symbolic links.
 - [x] Add regression coverage for BOM headers, equivalent timestamp duplicates, direct API timestamp validation and C++ input/output path collisions.
-- [ ] Run the expanded Python/C++ CI matrix and parity suite.
+- [x] Run the expanded Python/C++ CI matrix and parity suite: 34 Python tests on Python 3.10–3.13, Ruff, C++17 build, nine CTest cases and valid/invalid cross-language parity. CI: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51088611529.
 
 - [x] Added finite-range guards for interval energy conversions, battery state, costs, and city/summary aggregates in both Python and C++.
 - [x] Added regression cases for finite inputs that overflow cost arithmetic and intervals too small for representable energy conversion.
-- [ ] Verify the numerical-overflow hardening in the complete CI matrix.
+- [x] Verify numerical-overflow hardening across all four Python versions and the C++ test/parity jobs. CI: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51088611529.
+
+## CEDON 1.1.1 release preparation
+
+- [x] Updated Python package, Python CLI, C++ CLI and CMake project versions to 1.1.1.
+- [x] Added 1.1.1 changelog and release notes.
+- [x] Extended parity checks to compare invalid-input rejection across both implementations.
+- [ ] Publish v1.1.1 tag and GitHub Release after the release commit passes CI.

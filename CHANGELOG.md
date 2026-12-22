@@ -2,6 +2,23 @@
 
 All notable changes to CEDON are recorded here.
 
+## [1.1.1] - 2026-12-22
+
+### Fixed
+- Enforced ISO 8601 timestamp and timezone consistency for direct Python API callers, not only CSV loading.
+- Normalized CSV header whitespace consistently across Python and C++ and added UTF-8 BOM support to the C++ reader.
+- Rejected equivalent duplicate timestamp instants even when written with different UTC notation.
+- Used weak canonical path comparison in C++ to reject output paths that alias the input through symbolic links or normalized path segments.
+- Detected arithmetic overflow in interval energy, battery state, grid demand, cost and summary calculations rather than emitting invalid numeric output.
+
+### Added
+- Regression coverage for BOM/padded headers, duplicate timestamp instants, direct API validation, C++ input/output collision and arithmetic overflow.
+- Cross-language rejection parity checks for duplicate-instant and overflow inputs.
+
+### Notes
+- The dispatch remains a deterministic heuristic, not a globally optimal solver.
+- Bundled city data remains synthetic.
+
 ## [1.1.0] - 2026-12-22
 
 ### Added

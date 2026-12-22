@@ -2,7 +2,7 @@
 
 CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-level electricity demand, renewable generation, tariff and battery data for multiple city zones. It produces a transparent battery-dispatch schedule and a machine-readable summary so planners can compare a baseline against a heuristic operating scenario.
 
-**Status:** 1.1.0  
+**Status:** 1.1.1  
 **Languages:** Python 3.10+ and C++17  
 **Runtime dependencies:** None for the Python engine; a C++17 compiler and CMake 3.20+ for the native executable.
 
