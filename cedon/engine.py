@@ -13,7 +13,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 REQUIRED_COLUMNS = (
     "timestamp", "zone", "demand_kw", "renewable_kw", "price_per_kwh",

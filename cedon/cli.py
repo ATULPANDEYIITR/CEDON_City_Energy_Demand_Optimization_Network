@@ -9,10 +9,10 @@ import os
 import sys
 import tempfile
 from pathlib import Path
-from typing import Sequence
+from collections.abc import Sequence
 
 from . import __version__
-from .engine import CEDONError, REQUIRED_COLUMNS, load_intervals, optimize_city
+from .engine import REQUIRED_COLUMNS, CEDONError, load_intervals, optimize_city
 
 OUTPUT_COLUMNS = (
     "baseline_grid_import_kw", "grid_import_kw", "grid_export_kw",

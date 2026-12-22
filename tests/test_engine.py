@@ -7,7 +7,6 @@ from pathlib import Path
 
 from cedon.engine import CEDONError, EnergyInterval, load_intervals, optimize_city
 
-
 HEADER = [
     "timestamp", "zone", "demand_kw", "renewable_kw", "price_per_kwh",
     "battery_capacity_kwh", "battery_initial_soc_kwh",
@@ -28,13 +27,15 @@ def interval(hour: int, demand: float, price: float, *, renewable: float = 0,
 
 class InputValidationTests(unittest.TestCase):
     def write_csv(self, rows: list[dict[str, str]]) -> Path:
-        temp = tempfile.NamedTemporaryFile("w", encoding="utf-8", newline="", delete=False)
-        self.addCleanup(Path(temp.name).unlink, missing_ok=True)
-        writer = csv.DictWriter(temp, fieldnames=HEADER)
-        writer.writeheader()
-        writer.writerows(rows)
-        temp.close()
-        return Path(temp.name)
+        with tempfile.NamedTemporaryFile(
+            "w", encoding="utf-8", newline="", delete=False
+        ) as temp:
+            path = Path(temp.name)
+            self.addCleanup(path.unlink, missing_ok=True)
+            writer = csv.DictWriter(temp, fieldnames=HEADER)
+            writer.writeheader()
+            writer.writerows(rows)
+        return path
 
     def row(self, **changes: str) -> dict[str, str]:
         values = dict(zip(HEADER, [

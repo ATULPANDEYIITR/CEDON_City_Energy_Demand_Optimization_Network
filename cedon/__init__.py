@@ -4,4 +4,4 @@ __version__ = "1.0.0"
 
 from .engine import DispatchResult, EnergyInterval, optimize_city
 
-__all__ = ["DispatchResult", "EnergyInterval", "optimize_city", "__version__"]
+__all__ = ["DispatchResult", "EnergyInterval", "__version__", "optimize_city"]
