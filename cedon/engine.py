@@ -10,10 +10,10 @@ from __future__ import annotations
 import csv
 import math
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from collections.abc import Iterable
 
 REQUIRED_COLUMNS = (
     "timestamp", "zone", "demand_kw", "renewable_kw", "price_per_kwh",

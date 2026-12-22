@@ -8,8 +8,8 @@ import json
 import os
 import sys
 import tempfile
-from pathlib import Path
 from collections.abc import Sequence
+from pathlib import Path
 
 from . import __version__
 from .engine import REQUIRED_COLUMNS, CEDONError, load_intervals, optimize_city
