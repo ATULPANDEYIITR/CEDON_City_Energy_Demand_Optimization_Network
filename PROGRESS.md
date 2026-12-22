@@ -14,9 +14,11 @@ Last updated: 2026-12-22
 - [x] Added a synthetic 24-interval, two-zone example and invalid-input fixtures.
 - [x] Added 24 Python tests and four CTest checks.
 - [x] Added CMake, Python package metadata, GitHub Actions workflow, ignore rules, and a non-secret .env.example.
+- [x] Extended CI to install the packaged Python project and exercise the installed console command on every Python version.
 - [x] Added README, architecture, input contract, changelog, plan and security documentation.
 - [x] Local baseline comparison: Python and C++ sample summaries agree within numerical tolerance.
 - [x] Local validation: 24/24 Python tests passed; CTest 4/4 passed; C++ release build passed; Python bytecode compilation passed; package installation and installed CLI smoke check passed.
+- [x] Remote CI passed on the final implementation/CI commit: Python 3.10–3.13 package install, CLI smoke, 24 tests and sample run; Ruff; C++17 build and all four CTest checks. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51082981388.
 - [x] Local whitespace diff check and basic secret-pattern scan passed.
 - [x] Pushed core feature, test/CI, documentation and Ruff remediation commits directly to main.
 
@@ -27,6 +29,8 @@ Last updated: 2026-12-22
 - a76cffd2e3aaf7857c71ad042471b63dd450decf — docs: document CEDON usage and engineering scope
 - 4024d8583b073952496639527a579f0683ce5f7a — style: fix Ruff lint findings
 - 0c0f1c1403dcb2289df6a6be175b7021da26c418 — style: correct standard-library import ordering
+- ec370d64f97d6714fb99c9d1f31fadefee88edbc — docs: record implementation and CI remediation progress
+- 26783684fa49f7e25ac397a957a44dcd3d6b2dbc — ci: verify installed Python package in workflow
 
 ## Sample scenario (synthetic data only)
 
@@ -40,16 +44,16 @@ These are reproducible outputs from the bundled example, not measured utility pe
 
 ## Pending / blocked
 
-- [ ] Confirm the remote GitHub Actions run for commit 0c0f1c1403dcb2289df6a6be175b7021da26c418. Earlier runs passed all Python-version and C++ jobs but failed Ruff; the reported lint findings were corrected in two follow-up commits. The latest run was queued when this file was updated.
-- [ ] Perform a fresh network clone. GitHub hostname resolution failed from the execution container, so source was read and written through the authenticated GitHub repository API instead.
+- [x] Confirmed the remote GitHub Actions run for commit 26783684fa49f7e25ac397a957a44dcd3d6b2dbc completed successfully across all Python, lint, C++ build and CTest jobs.
+- [x] Verified a clean GitHub-hosted Actions checkout, package install, build, test and sample execution. A separate local git clone could not run because GitHub DNS resolution failed in the execution container.
 - [ ] Create the requested backup-before-agent tag. The available GitHub connector exposes branch operations but no tag creation method.
 - [ ] Create a version release/tag after successful CI. No release or tag creation method is exposed by the available connector.
-- [ ] Install/run Ruff locally. The package index could not be reached from the execution environment; the CI workflow installs Ruff on GitHub-hosted runners.
+- [x] Ruff lint passed in the GitHub Actions runner. A duplicate local Ruff installation was not possible because the local package index DNS was unavailable.
 
 ## Decisions and next steps
 
 - Keep the project offline and CLI-based because the repository had no web service or deployment configuration.
 - Do not claim global optimality; the dispatch is a transparent heuristic.
 - Do not treat synthetic example performance as a real operational result.
-- Check GitHub Actions after the documentation commit and update this file if a failure is found.
+- Final CI run completed successfully; the workflow now verifies the package installation and README execution path.
 - No live deployment URL is applicable to the current command-line application.

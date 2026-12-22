@@ -16,8 +16,8 @@ Deliver a dependable, auditable command-line planning tool for city-scale electr
 - [x] Add CI for supported Python versions, C++ build/tests and lint.
 - [x] Document installation, configuration, use, architecture, limitations, security and troubleshooting.
 - [x] Keep generated reports, build outputs, local environments and secrets out of version control.
-- [ ] Run a fresh network clone and repeat verification from only the README instructions. The execution environment could not resolve GitHub hostnames, so this environment-level check remains pending.
-- [ ] Confirm the GitHub Actions workflow passes on the pushed default branch.
+- [x] Verify a fresh GitHub-hosted Actions checkout against the README workflow: the runner checked out the branch, installed the Python package, ran the installed CLI, executed tests and the sample scenario, and built/tested C++17. A direct clone from the local execution container was unavailable because its DNS could not resolve GitHub.
+- [x] Confirm the GitHub Actions workflow passes on the pushed default branch, including package installation, CLI smoke test, the Python 3.10–3.13 matrix, Ruff, C++ build and CTest.
 - [ ] Create the requested backup Git tag. The connected GitHub interface exposes branch creation but no tag creation action.
 - [ ] Create a release tag after all checks pass. The connected GitHub interface exposes no release or tag creation action.
 
