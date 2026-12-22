@@ -14,7 +14,10 @@ jobs:
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.head_commit.message == 'chore(release): publish CEDON v1.1.0 and preserve backup tag'
+      (
+        github.event.workflow_run.head_commit.message == 'chore(release): publish CEDON v1.1.0 and preserve backup tag' ||
+        github.event.workflow_run.head_commit.message == 'docs: record v1.1.0 release and backup tags'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -79,7 +82,23 @@ jobs:
               "",
               "## Verification",
               "The release commit passed the CI workflow before this release workflow ran.",
-            ].join("\\n");
+            ].join("\n");
+
+            if (releaseRun.head_commit.message === "docs: record v1.1.0 release and backup tags") {
+              const existing = await github.rest.repos.getReleaseByTag({
+                owner,
+                repo,
+                tag: "v1.1.0",
+              });
+              const updated = await github.rest.repos.updateRelease({
+                owner,
+                repo,
+                release_id: existing.data.id,
+                body,
+              });
+              core.info("Updated release description: " + updated.data.html_url);
+              return;
+            }
 
             try {
               const existingRelease = await github.rest.repos.getReleaseByTag({

@@ -34,6 +34,8 @@ Last updated: 2026-12-22
 - 0c0f1c1403dcb2289df6a6be175b7021da26c418 — style: correct standard-library import ordering
 - ec370d64f97d6714fb99c9d1f31fadefee88edbc — docs: record implementation and CI remediation progress
 - 26783684fa49f7e25ac397a957a44dcd3d6b2dbc — ci: verify installed Python package in workflow
+- dcd75317a8ce866f3dab84e5c7ff822a98e091d5 — feat: share city charging headroom fairly across zones
+- 9c8d9e0404cb3cd1db55fa16759327ff8030537b — chore(release): publish CEDON v1.1.0 and preserve backup tag
 
 ## Sample scenario (synthetic data only)
 
@@ -49,7 +51,10 @@ These are reproducible outputs from the bundled example, not measured utility pe
 
 - [x] Confirmed the remote GitHub Actions run for commit 26783684fa49f7e25ac397a957a44dcd3d6b2dbc completed successfully across all Python, lint, C++ build and CTest jobs.
 - [x] Verified a clean GitHub-hosted Actions checkout, package install, build, test and sample execution. A separate local git clone could not run because GitHub DNS resolution failed in the execution container.
-- [ ] Verify the post-CI release workflow creates backup-before-agent at the untouched original commit and v1.1.0 at the CI-tested release commit, then publishes the GitHub release.
+- [x] Created Git tag `backup-before-agent` at the untouched original commit `f5ce59c9179390dcfb5cacfaa20d3885c0d2fe2a`.
+- [x] Created Git tag `v1.1.0` at the CI-tested release commit `9c8d9e0404cb3cd1db55fa16759327ff8030537b`.
+- [x] Published GitHub Release [CEDON v1.1.0](https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/releases/tag/v1.1.0); post-CI release automation completed successfully: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51085544888.
+- [x] Corrected the GitHub Release description formatting through a post-CI update.
 - [x] Ruff lint passed in the GitHub Actions runner. A duplicate local Ruff installation was not possible because the local package index DNS was unavailable.
 
 ## Decisions and next steps
@@ -58,5 +63,5 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - Do not claim global optimality; the dispatch is a transparent heuristic.
 - Do not treat synthetic example performance as a real operational result.
 - Keep zone dispatch independent of zone identifier ordering; city charging headroom is shared proportionally.
-- The release workflow is gated on a successful CI run for the exact 1.1.0 release commit; unrelated pushes cannot publish this release.
+- The release workflow is gated on successful CI for a specifically named release commit; unrelated pushes do not create or move tags.
 - No live deployment URL is applicable to the current command-line application.
