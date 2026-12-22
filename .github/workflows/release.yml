@@ -16,7 +16,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       (
         github.event.workflow_run.head_commit.message == 'chore(release): publish CEDON v1.1.0 and preserve backup tag' ||
-        github.event.workflow_run.head_commit.message == 'docs: record v1.1.0 release and backup tags'
+        github.event.workflow_run.head_commit.message == 'docs: record v1.1.0 release and backup tags' ||
+        github.event.workflow_run.head_commit.message == 'fix(release): correct v1.1.0 release-note publishing'
       )
     runs-on: ubuntu-latest
     permissions:
@@ -67,8 +68,15 @@ jobs:
               core.info("Verified existing tag " + tagName + " at " + targetSha);
             }
 
-            await ensureTag("backup-before-agent", backupSha);
-            await ensureTag("v1.1.0", releaseSha);
+            const updateNotes = [
+              "docs: record v1.1.0 release and backup tags",
+              "fix(release): correct v1.1.0 release-note publishing",
+            ].includes(releaseRun.head_commit.message);
+
+            if (!updateNotes) {
+              await ensureTag("backup-before-agent", backupSha);
+              await ensureTag("v1.1.0", releaseSha);
+            }
 
             const body = [
               "## Highlights",
@@ -84,7 +92,7 @@ jobs:
               "The release commit passed the CI workflow before this release workflow ran.",
             ].join("\n");
 
-            if (releaseRun.head_commit.message === "docs: record v1.1.0 release and backup tags") {
+            if (updateNotes) {
               const existing = await github.rest.repos.getReleaseByTag({
                 owner,
                 repo,

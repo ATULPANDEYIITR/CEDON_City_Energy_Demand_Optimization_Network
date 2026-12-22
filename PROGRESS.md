@@ -54,7 +54,7 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Created Git tag `backup-before-agent` at the untouched original commit `f5ce59c9179390dcfb5cacfaa20d3885c0d2fe2a`.
 - [x] Created Git tag `v1.1.0` at the CI-tested release commit `9c8d9e0404cb3cd1db55fa16759327ff8030537b`.
 - [x] Published GitHub Release [CEDON v1.1.0](https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/releases/tag/v1.1.0); post-CI release automation completed successfully: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51085544888.
-- [x] Corrected the GitHub Release description formatting through a post-CI update.
+- [ ] Refresh the GitHub Release description through the post-CI workflow. The first refresh attempt correctly refused to move the already-published v1.1.0 tag; the workflow has been corrected to treat description updates separately.
 - [x] Ruff lint passed in the GitHub Actions runner. A duplicate local Ruff installation was not possible because the local package index DNS was unavailable.
 
 ## Decisions and next steps
