@@ -18,12 +18,15 @@ Last updated: 2026-12-22
 - [x] Local baseline comparison: Python and C++ sample summaries agree within numerical tolerance.
 - [x] Local validation: 24/24 Python tests passed; CTest 4/4 passed; C++ release build passed; Python bytecode compilation passed; package installation and installed CLI smoke check passed.
 - [x] Local whitespace diff check and basic secret-pattern scan passed.
-- [x] Pushed core feature and test/CI commits directly to main.
+- [x] Pushed core feature, test/CI, documentation and Ruff remediation commits directly to main.
 
 ## Current repository commits
 
 - d8d8b30121279087f6bf4fdd31019df0236bc97b — feat: implement city-scale energy dispatch engine
 - abca9e4f14371fb1a110186fd5eaae6324f94dd7 — test: add validation and CI coverage
+- a76cffd2e3aaf7857c71ad042471b63dd450decf — docs: document CEDON usage and engineering scope
+- 4024d8583b073952496639527a579f0683ce5f7a — style: fix Ruff lint findings
+- 0c0f1c1403dcb2289df6a6be175b7021da26c418 — style: correct standard-library import ordering
 
 ## Sample scenario (synthetic data only)
 
@@ -37,7 +40,7 @@ These are reproducible outputs from the bundled example, not measured utility pe
 
 ## Pending / blocked
 
-- [ ] Confirm the remote GitHub Actions runs for the latest commit; workflow status has not yet been verified in this progress snapshot.
+- [ ] Confirm the remote GitHub Actions run for commit 0c0f1c1403dcb2289df6a6be175b7021da26c418. Earlier runs passed all Python-version and C++ jobs but failed Ruff; the reported lint findings were corrected in two follow-up commits. The latest run was queued when this file was updated.
 - [ ] Perform a fresh network clone. GitHub hostname resolution failed from the execution container, so source was read and written through the authenticated GitHub repository API instead.
 - [ ] Create the requested backup-before-agent tag. The available GitHub connector exposes branch operations but no tag creation method.
 - [ ] Create a version release/tag after successful CI. No release or tag creation method is exposed by the available connector.
