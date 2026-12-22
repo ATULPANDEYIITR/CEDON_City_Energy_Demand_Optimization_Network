@@ -21,7 +21,7 @@ Last updated: 2026-12-22
 - [x] Remote CI passed on the final implementation/CI commit: Python 3.10–3.13 package install, CLI smoke, 24 tests and sample run; Ruff; C++17 build and all four CTest checks. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51082981388.
 - [x] Follow-up improvement: pro-rata multi-zone grid-charge allocation, aggregate battery lifecycle metrics, a multi-zone fairness fixture, and cross-language output parity checks.
 - [x] Follow-up CI verified the improved implementation: 27 Python tests on Python 3.10–3.13, Ruff, five CTest checks, native C++ build and numerical parity across Python and C++ sample/fairness scenarios. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51084725074.
-- [x] Prepared 1.1.0 version metadata and post-CI release automation. Tag/release verification remains pending the release workflow run.
+- [x] Published version 1.1.0 with post-CI tag and release automation; both tags and the GitHub Release were read back and verified.
 - [x] Local whitespace diff check and basic secret-pattern scan passed.
 - [x] Pushed core feature, test/CI, documentation and Ruff remediation commits directly to main.
 
@@ -36,13 +36,15 @@ Last updated: 2026-12-22
 - 26783684fa49f7e25ac397a957a44dcd3d6b2dbc — ci: verify installed Python package in workflow
 - dcd75317a8ce866f3dab84e5c7ff822a98e091d5 — feat: share city charging headroom fairly across zones
 - 9c8d9e0404cb3cd1db55fa16759327ff8030537b — chore(release): publish CEDON v1.1.0 and preserve backup tag
+- b81ef966e37eeb9bbe4104dcab9bb2445135d23c — docs: record v1.1.0 release and backup tags
+- 85cf4311be5cc16558c05615f85f867d2fd34b69 — fix(release): correct v1.1.0 release-note publishing
 
 ## Sample scenario (synthetic data only)
 
 - 24 intervals across 2 zones.
 - Baseline modeled cost: 9,048 tariff units.
-- Heuristic dispatch cost: approximately 8,279.54 tariff units.
-- Difference: approximately 8.49% lower modeled import cost.
+- Heuristic dispatch cost: approximately 8,279.20 tariff units.
+- Difference: approximately 8.50% lower modeled import cost (8.4969% before rounding).
 - Baseline and optimized city peak: 202 kW.
 
 These are reproducible outputs from the bundled example, not measured utility performance or a forecast.
@@ -54,8 +56,9 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] Created Git tag `backup-before-agent` at the untouched original commit `f5ce59c9179390dcfb5cacfaa20d3885c0d2fe2a`.
 - [x] Created Git tag `v1.1.0` at the CI-tested release commit `9c8d9e0404cb3cd1db55fa16759327ff8030537b`.
 - [x] Published GitHub Release [CEDON v1.1.0](https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/releases/tag/v1.1.0); post-CI release automation completed successfully: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51085544888.
-- [ ] Refresh the GitHub Release description through the post-CI workflow. The first refresh attempt correctly refused to move the already-published v1.1.0 tag; the workflow has been corrected to treat description updates separately.
+- [x] Refreshed the GitHub Release description with Markdown line breaks using the post-CI workflow. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51086281443.
 - [x] Ruff lint passed in the GitHub Actions runner. A duplicate local Ruff installation was not possible because the local package index DNS was unavailable.
+- [x] Final CI passed after the release-workflow corrections: all Python versions, Ruff, C++ build, five CTest checks and cross-language parity. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51086130411.
 
 ## Decisions and next steps
 
