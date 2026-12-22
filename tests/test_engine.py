@@ -275,7 +275,7 @@ class OptimizationTests(unittest.TestCase):
 
     def test_tiny_interval_that_underflows_energy_factor_is_rejected(self) -> None:
         with self.assertRaisesRegex(CEDONError, "too small"):
-            optimize_city([interval(0, 1, 1)], interval_hours=5e-324)
+            optimize_city([interval(0, 1, 1)], interval_hours=5e-324, efficiency=1e-4)
 
     def test_invalid_settings_rejected(self) -> None:
         with self.assertRaisesRegex(CEDONError, "positive"):
