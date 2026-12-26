@@ -13,6 +13,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime
+from numbers import Real
 from pathlib import Path
 
 REQUIRED_COLUMNS = (
@@ -82,6 +83,11 @@ def _finite_sum(total: float, value: float, label: str) -> float:
     return _finite_value(total + value, label)
 
 
+def _is_real_number(value: object) -> bool:
+    """Return whether value is a supported numeric input type."""
+    return isinstance(value, Real) and not isinstance(value, bool)
+
+
 def _number(value: str | None, field: str, line: int) -> float:
     if value is None or not value.strip():
         raise CEDONError(f"line {line}: '{field}' is required")
@@ -123,6 +129,12 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
             raise CEDONError("missing required columns: " + ", ".join(missing))
 
         for line, raw in enumerate(reader, start=2):
+            # DictReader uses None for surplus cells and missing values.
+            # Match the C++ reader's strict row-width validation.
+            if None in raw or any(value is None for value in raw.values()):
+                raise CEDONError(
+                    f"line {line}: CSV field count does not match the header"
+                )
             zone = (raw.get("zone") or "").strip()
             timestamp = (raw.get("timestamp") or "").strip()
             if not zone:
@@ -197,18 +209,30 @@ def optimize_city(
     rows = list(intervals)
     if not rows:
         raise CEDONError("at least one energy interval is required")
-    if not math.isfinite(interval_hours) or interval_hours <= 0:
+    if (
+        not _is_real_number(interval_hours)
+        or not math.isfinite(interval_hours)
+        or interval_hours <= 0
+    ):
         raise CEDONError("interval_hours must be a finite positive number")
     for name, value in (
         ("charge_quantile", charge_quantile),
         ("discharge_quantile", discharge_quantile),
         ("peak_quantile", peak_quantile),
     ):
-        if not math.isfinite(value) or not 0 <= value <= 1:
+        if (
+            not _is_real_number(value)
+            or not math.isfinite(value)
+            or not 0 <= value <= 1
+        ):
             raise CEDONError(f"{name} must be between 0 and 1")
     if charge_quantile >= discharge_quantile:
         raise CEDONError("charge_quantile must be lower than discharge_quantile")
-    if not math.isfinite(efficiency) or not 0 < efficiency <= 1:
+    if (
+        not _is_real_number(efficiency)
+        or not math.isfinite(efficiency)
+        or not 0 < efficiency <= 1
+    ):
         raise CEDONError("efficiency must be greater than 0 and at most 1")
     energy_factor = _finite_value(
         interval_hours * efficiency, "interval energy conversion factor"
@@ -223,6 +247,10 @@ def optimize_city(
     timezone_mode: bool | None = None
     timezone_offset = None
     for row in rows:
+        if not isinstance(row, EnergyInterval):
+            raise CEDONError("each interval must be an EnergyInterval")
+        if not isinstance(row.zone, str) or not isinstance(row.timestamp, str):
+            raise CEDONError("each interval must have a string timestamp and zone")
         if not row.zone.strip() or not row.timestamp.strip():
             raise CEDONError("each interval must have a non-empty timestamp and zone")
         parsed_time = _parse_timestamp(row.timestamp, len(rows))
@@ -243,7 +271,11 @@ def optimize_city(
             ("battery_max_discharge_kw", row.battery_max_discharge_kw),
         )
         for name, value in values:
-            if not math.isfinite(value) or value < 0:
+            if (
+                not _is_real_number(value)
+                or not math.isfinite(value)
+                or value < 0
+            ):
                 raise CEDONError(f"{name} must be finite and non-negative")
         if row.battery_initial_soc_kwh > row.battery_capacity_kwh:
             raise CEDONError("initial state of charge exceeds battery capacity")

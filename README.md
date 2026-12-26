@@ -10,7 +10,7 @@ CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-lev
 
 ## Capabilities
 
-- Validates interval CSV files, BOM/header formatting, timestamps and duplicate instants, units, finite numeric inputs, and per-zone battery settings in both command-line and direct Python API use.
+- Validates interval CSV row widths, BOM/header formatting, timestamps and duplicate instants, units, finite numeric inputs, and per-zone battery settings in both command-line and direct Python API use.
 - Models several zones against one city-wide interval timeline.
 - Uses renewable surplus to charge batteries and dispatches storage during selected high-price or high-net-load intervals.
 - Uses a transparent price-quantile heuristic for low-price grid charging, with city-wide charging headroom so modeled charging does not raise the city peak above its baseline.

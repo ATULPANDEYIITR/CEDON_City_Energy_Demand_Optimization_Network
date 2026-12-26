@@ -60,6 +60,11 @@ class InputValidationTests(unittest.TestCase):
             load_intervals(path)
 
 
+    def test_csv_row_with_extra_field_is_rejected(self) -> None:
+        fixture = Path(__file__).resolve().parents[1] / "examples" / "invalid_extra_fields.csv"
+        with self.assertRaisesRegex(CEDONError, "CSV field count does not match the header"):
+            load_intervals(fixture)
+
     def test_accepts_utf8_bom_and_whitespace_in_headers(self) -> None:
         sample = Path(__file__).resolve().parents[1] / "examples" / "city_bom_headers.csv"
         loaded = load_intervals(sample)
@@ -224,6 +229,22 @@ class OptimizationTests(unittest.TestCase):
             optimize_city([
                 interval(0, 10, 2, zone="A"), interval(1, 12, 2, zone="B")
             ])
+
+    def test_direct_api_rejects_non_numeric_measurements(self) -> None:
+        invalid = EnergyInterval(
+            timestamp="2026-01-01T00:00:00Z", zone="A",
+            demand_kw="not-a-number", renewable_kw=0, price_per_kwh=1,
+        )
+        with self.assertRaisesRegex(CEDONError, "demand_kw must be finite and non-negative"):
+            optimize_city([invalid])
+
+    def test_direct_api_rejects_non_numeric_settings(self) -> None:
+        with self.assertRaisesRegex(CEDONError, "interval_hours must be a finite positive number"):
+            optimize_city([interval(0, 2, 1)], interval_hours="1")
+
+    def test_direct_api_rejects_non_interval_objects(self) -> None:
+        with self.assertRaisesRegex(CEDONError, "must be an EnergyInterval"):
+            optimize_city([object()])
 
     def test_direct_api_rejects_invalid_measurements(self) -> None:
         with self.assertRaisesRegex(CEDONError, "finite and non-negative"):

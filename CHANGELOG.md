@@ -2,6 +2,16 @@
 
 All notable changes to CEDON are recorded here.
 
+## [Unreleased]
+
+### Fixed
+- Reject CSV records with surplus or missing cells consistently in the Python and C++ readers.
+- Validate direct Python API object and numeric input types before running the dispatch model, returning domain-specific errors instead of leaking low-level type exceptions.
+
+### Added
+- Regression tests for malformed CSV row widths, Python API runtime types and CLI input/output path collisions.
+- Cross-language rejection parity and native CTest coverage for malformed CSV row widths.
+
 ## [1.1.1] - 2026-12-22
 
 ### Fixed
