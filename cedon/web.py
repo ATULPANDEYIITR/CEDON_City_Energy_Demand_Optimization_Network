@@ -173,6 +173,18 @@ def _run_dispatch(
         }
 
 
+
+def _finite_number(value: Any) -> float | None:
+    """Convert an untrusted JSON number without leaking conversion errors."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        converted = float(value)
+    except (OverflowError, TypeError, ValueError):
+        return None
+    return converted if math.isfinite(converted) else None
+
+
 def _validate_comparison_request(
     raw_payload: bytes, *, max_upload_bytes: int
 ) -> tuple[bytes, float, list[dict[str, Any]]]:
@@ -194,16 +206,14 @@ def _validate_comparison_request(
     csv_text = payload["csv_text"]
     if not isinstance(csv_text, str) or not csv_text.strip():
         raise HTTPException(status_code=422, detail="csv_text must be a non-empty string")
-    csv_payload = csv_text.encode("utf-8")
+    try:
+        csv_payload = csv_text.encode("utf-8")
+    except UnicodeEncodeError as exc:
+        raise HTTPException(status_code=422, detail="csv_text must contain valid Unicode text") from exc
     if len(csv_payload) > max_upload_bytes:
         raise HTTPException(status_code=413, detail="CSV upload exceeds the configured size limit")
-    interval_hours = payload["interval_hours"]
-    if (
-        isinstance(interval_hours, bool)
-        or not isinstance(interval_hours, (int, float))
-        or not math.isfinite(float(interval_hours))
-        or not 0 < float(interval_hours) <= 24
-    ):
+    interval_hours = _finite_number(payload["interval_hours"])
+    if interval_hours is None or not 0 < interval_hours <= 24:
         raise HTTPException(status_code=422, detail="interval_hours must be greater than 0 and no greater than 24")
     scenario_payload = payload["scenarios"]
     if not isinstance(scenario_payload, list) or not 2 <= len(scenario_payload) <= 5:
@@ -233,18 +243,16 @@ def _validate_comparison_request(
         seen_names.add(clean_name.casefold())
         settings: dict[str, float] = {}
         for key in ("charge_quantile", "discharge_quantile", "peak_quantile", "efficiency"):
-            value = scenario[key]
+            value = _finite_number(scenario[key])
             if (
-                isinstance(value, bool)
-                or not isinstance(value, (int, float))
-                or not math.isfinite(float(value))
-                or float(value) < 0
-                or float(value) > 1
-                or (key == "efficiency" and float(value) == 0.0)
+                value is None
+                or value < 0
+                or value > 1
+                or (key == "efficiency" and value == 0.0)
             ):
                 rule = "greater than 0 and no greater than 1" if key == "efficiency" else "between 0 and 1"
                 raise HTTPException(status_code=422, detail=f"Scenario {index} {key} must be {rule}")
-            settings[key] = float(value)
+            settings[key] = value
         if settings["charge_quantile"] >= settings["discharge_quantile"]:
             raise HTTPException(
                 status_code=422,

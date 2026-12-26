@@ -146,6 +146,66 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["recommended_scenario"], result["scenarios"][0]["name"])
         self.assertIn("not a global-optimality guarantee", result["recommendation_basis"])
 
+
+    async def test_compare_rejects_extremely_large_numeric_values(self) -> None:
+        payload = {
+            "csv_text": SAMPLE.read_text(encoding="utf-8"),
+            "interval_hours": 10**400,
+            "scenarios": [
+                {
+                    "name": "A",
+                    "charge_quantile": 0.2,
+                    "discharge_quantile": 0.8,
+                    "peak_quantile": 0.75,
+                    "efficiency": 0.95,
+                },
+                {
+                    "name": "B",
+                    "charge_quantile": 0.25,
+                    "discharge_quantile": 0.75,
+                    "peak_quantile": 0.80,
+                    "efficiency": 0.95,
+                },
+            ],
+        }
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=payload,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("interval_hours", response.json()["detail"])
+
+    async def test_compare_rejects_unpaired_unicode_surrogates(self) -> None:
+        payload = {
+            "csv_text": "invalid surrogate: \ud800",
+            "interval_hours": 1.0,
+            "scenarios": [
+                {
+                    "name": "A",
+                    "charge_quantile": 0.2,
+                    "discharge_quantile": 0.8,
+                    "peak_quantile": 0.75,
+                    "efficiency": 0.95,
+                },
+                {
+                    "name": "B",
+                    "charge_quantile": 0.25,
+                    "discharge_quantile": 0.75,
+                    "peak_quantile": 0.80,
+                    "efficiency": 0.95,
+                },
+            ],
+        }
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=payload,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("valid Unicode text", response.json()["detail"])
+
+
     async def test_compare_requires_authentication(self) -> None:
         response = await self.client.post("/api/v1/compare", json={})
         self.assertEqual(response.status_code, 401)
