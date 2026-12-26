@@ -20,13 +20,13 @@ jobs:
         python-version: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Install package
-        run: python -m pip install .
+      - name: Install package and web test extras
+        run: python -m pip install ".[web,test]"
       - name: Verify installed CLI
         run: cedon --version
       - name: Run tests
@@ -39,9 +39,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install Python package
@@ -56,13 +56,13 @@ jobs:
         run: python tests/check_cpp_parity.py build/cedon_cpp
 
   lint:
-    name: Python lint
+    name: Python and browser lint
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - name: Install Ruff
@@ -71,3 +71,22 @@ jobs:
         run: ruff check cedon main.py tests
       - name: Check browser JavaScript syntax
         run: node --check cedon/web_static/assets/app.js
+
+  container:
+    name: Docker build and runtime smoke test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+      - name: Build production image
+        run: docker build --pull -t cedon:ci .
+      - name: Run authenticated container smoke test
+        run: |
+          docker run --detach --name cedon-smoke \
+            --publish 127.0.0.1:8090:8000 \
+            --env CEDON_ENV=production \
+            --env CEDON_API_TOKEN=cedon-ci-token-for-github-actions-0123456789abcdef \
+            --env CEDON_ALLOWED_HOSTS=127.0.0.1,localhost \
+            cedon:ci
+          trap 'docker logs cedon-smoke; docker rm -f cedon-smoke >/dev/null 2>&1 || true' EXIT
+          python tests/smoke_container.py http://127.0.0.1:8090

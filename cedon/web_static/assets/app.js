@@ -128,9 +128,11 @@
     const pad = { left: 42, right: 14, top: 15, bottom: 25 };
     const plotWidth = width - pad.left - pad.right;
     const plotHeight = height - pad.top - pad.bottom;
-    const maximum = Math.max(1, ...latestTimeline.flatMap((point) => [
-      point.baseline_grid_import_kw, point.grid_import_kw,
-    ])) * 1.12;
+    const maximum = latestTimeline.reduce((highest, point) => Math.max(
+      highest,
+      Number(point.baseline_grid_import_kw),
+      Number(point.grid_import_kw),
+    ), 1) * 1.12;
     ctx.font = "9px system-ui";
     ctx.textBaseline = "middle";
     for (let index = 0; index <= 4; index += 1) {
@@ -195,7 +197,7 @@
       const response = await fetch("/api/v1/dispatch?" + query.toString(), {
         method: "POST",
         headers,
-        body: await file.text(),
+        body: await file.arrayBuffer(),
         cache: "no-store",
       });
       const data = await response.json();

@@ -6,6 +6,7 @@ The command-line engine remains usable without FastAPI or Uvicorn.
 from __future__ import annotations
 
 import asyncio
+import csv
 import os
 import secrets
 import tempfile
@@ -284,6 +285,10 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
             except UnicodeError as exc:
                 raise HTTPException(
                     status_code=422, detail="CSV input must be valid UTF-8"
+                ) from exc
+            except csv.Error as exc:
+                raise HTTPException(
+                    status_code=422, detail="CSV input has invalid record formatting"
                 ) from exc
             except OSError as exc:
                 raise HTTPException(
