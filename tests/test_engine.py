@@ -60,6 +60,22 @@ class InputValidationTests(unittest.TestCase):
             load_intervals(path)
 
 
+    def test_csv_row_limit_is_enforced(self) -> None:
+        path = self.write_csv([
+            self.row(timestamp="2026-01-01T00:00:00Z"),
+            self.row(timestamp="2026-01-01T01:00:00Z"),
+        ])
+        with self.assertRaisesRegex(CEDONError, "maximum of 1 data rows"):
+            load_intervals(path, max_rows=1)
+
+    def test_csv_row_limit_must_be_positive_integer(self) -> None:
+        path = self.write_csv([self.row()])
+        for invalid in (0, -1, True, 1.5):
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(
+                CEDONError, "max_rows must be a positive integer"
+            ):
+                load_intervals(path, max_rows=invalid)
+
     def test_csv_rows_with_wrong_field_counts_are_rejected(self) -> None:
         examples = Path(__file__).resolve().parents[1] / "examples"
         for filename in ("invalid_extra_fields.csv", "invalid_missing_fields.csv"):

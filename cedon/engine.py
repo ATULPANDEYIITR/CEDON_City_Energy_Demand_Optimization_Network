@@ -102,8 +102,14 @@ def _number(value: str | None, field: str, line: int) -> float:
     return result
 
 
-def load_intervals(path: str | Path) -> list[EnergyInterval]:
-    """Read and validate the documented CSV input contract."""
+def load_intervals(
+    path: str | Path, *, max_rows: int | None = None
+) -> list[EnergyInterval]:
+    """Read and validate the CSV contract, optionally bounding retained rows."""
+    if max_rows is not None and (
+        not isinstance(max_rows, int) or isinstance(max_rows, bool) or max_rows < 1
+    ):
+        raise CEDONError("max_rows must be a positive integer or None")
     source = Path(path)
     try:
         handle = source.open("r", encoding="utf-8-sig", newline="")
@@ -134,6 +140,10 @@ def load_intervals(path: str | Path) -> list[EnergyInterval]:
             if None in raw or any(value is None for value in raw.values()):
                 raise CEDONError(
                     f"line {line}: CSV field count does not match the header"
+                )
+            if max_rows is not None and len(intervals) >= max_rows:
+                raise CEDONError(
+                    f"input CSV exceeds maximum of {max_rows} data rows"
                 )
             zone = (raw.get("zone") or "").strip()
             timestamp = (raw.get("timestamp") or "").strip()

@@ -57,7 +57,7 @@ class WebSettings:
             )
             max_concurrent_runs = int(os.getenv("CEDON_MAX_CONCURRENT_RUNS", "2"))
         except ValueError as exc:
-            raise ValueError("CEDON upload and concurrency limits must be integers") from exc
+            raise ValueError("CEDON upload, concurrency, and row limits must be integers") from exc
         return cls(
             environment=environment,
             api_token=token,

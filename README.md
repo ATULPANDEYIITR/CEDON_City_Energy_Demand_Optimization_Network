@@ -18,7 +18,7 @@ CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-lev
 - Exports interval-level dispatch results as CSV and city-level metrics as JSON.
 - Provides equivalent Python and C++17 command-line implementations.
 - Includes an optional responsive browser dashboard and versioned REST API using the same Python engine.
-- Runs uploaded CSV scenarios in temporary storage, protects dispatch requests with bearer-token authentication in production, and exports interval results.
+- Runs uploaded CSV scenarios in temporary storage, protects dispatch requests with bearer-token authentication in production, bounds upload size, CSV rows and concurrent requests, and exports interval results.
 - Provides a non-root Docker image, hardened Docker Compose deployment profile, health endpoint, and container smoke tests.
 - Includes Python engine/API tests, native build, CTest, cross-language parity, lint, and container checks in GitHub Actions.
 

@@ -26,6 +26,7 @@ CEDON_PORT=8000
 CEDON_ALLOWED_HOSTS=localhost,127.0.0.1
 CEDON_MAX_UPLOAD_BYTES=5242880
 CEDON_MAX_CONCURRENT_RUNS=2
+CEDON_MAX_ROWS=100000
 "@ | Set-Content -Encoding ascii .env
 
 docker compose up --build -d
@@ -83,7 +84,8 @@ For a managed container platform, build from this Dockerfile and set CEDON_ENV=p
 | CEDON_API_TOKEN | unset | Bearer token for POST /api/v1/dispatch. Production requires at least 32 characters. |
 | CEDON_ALLOWED_HOSTS | localhost,127.0.0.1 | Comma-separated Host header allowlist. |
 | CEDON_MAX_UPLOAD_BYTES | 5242880 | Request-body limit, from 1 KiB through 25 MiB. |
-| CEDON_MAX_CONCURRENT_RUNS | 2 | Concurrent dispatch limit per worker, from 1 through 16. |
+| CEDON_MAX_CONCURRENT_RUNS | 2 | Concurrent uploads and dispatches per worker, from 1 through 16. Capacity is reserved before reading the request body. |
+| CEDON_MAX_ROWS | 100000 | Maximum CSV data rows per dispatch request, from 1 through 500000. |
 | CEDON_PORT | 8000 | Host-side Compose port, bound to loopback. |
 
 ## Health, recovery and data retention

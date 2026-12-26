@@ -142,6 +142,45 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
             )
         self.assertEqual(response.status_code, 413)
 
+    async def test_dispatch_rejects_csv_over_row_limit(self) -> None:
+        limited_app = create_app(
+            WebSettings(
+                environment="test",
+                api_token=TOKEN,
+                allowed_hosts=("testserver",),
+                max_rows=1,
+            )
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=limited_app),
+            base_url="http://testserver",
+        ) as client:
+            response = await client.post(
+                "/api/v1/dispatch",
+                content=SAMPLE.read_bytes(),
+                headers={
+                    "content-type": "text/csv",
+                    "authorization": f"Bearer {TOKEN}",
+                },
+            )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("maximum of 1 data rows", response.json()["detail"])
+
+    async def test_dispatch_rejects_when_capacity_is_busy(self) -> None:
+        await self.app.state.dispatch_semaphore.acquire()
+        try:
+            response = await self.client.post(
+                "/api/v1/dispatch",
+                content=SAMPLE.read_bytes(),
+                headers={
+                    "content-type": "text/csv",
+                    "authorization": f"Bearer {TOKEN}",
+                },
+            )
+        finally:
+            self.app.state.dispatch_semaphore.release()
+        self.assertEqual(response.status_code, 503)
+
     async def test_security_headers_are_present(self) -> None:
         response = await self.client.get("/")
         self.assertEqual(response.headers["x-content-type-options"], "nosniff")

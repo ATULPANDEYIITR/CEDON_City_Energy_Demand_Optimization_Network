@@ -15,7 +15,7 @@ Do not publish sensitive data or exploit details in a public issue. Use GitHub's
 - Use sanitized and authorized datasets. Treat CSV input as untrusted and validate it before analysis.
 - Run the application without privileged access. The Docker image runs as a non-root user and the Compose profile drops Linux capabilities.
 - Production web mode requires a bearer token of at least 32 characters and rejects wildcard host allowlists. Use a randomly generated secret, keep it out of Git, and rotate it after suspected exposure.
-- The API enforces a bounded request body and a configurable concurrent-dispatch limit. Do not increase these limits without measuring resource use.
+- The API enforces a bounded request body, a maximum CSV row count, and a concurrency limit acquired before the request body is read. Do not increase these limits without measuring resource use.
 - The Compose profile binds to loopback. Place a TLS-terminating reverse proxy or private ingress in front of it before enabling remote access.
 - Do not rely on the built-in bearer token as a substitute for organizational identity, network segmentation, audit requirements, or a reviewed public-facing access model.
 - The API has no CORS allowlist because the dashboard and API are served from the same origin.
