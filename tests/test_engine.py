@@ -60,10 +60,12 @@ class InputValidationTests(unittest.TestCase):
             load_intervals(path)
 
 
-    def test_csv_row_with_extra_field_is_rejected(self) -> None:
-        fixture = Path(__file__).resolve().parents[1] / "examples" / "invalid_extra_fields.csv"
-        with self.assertRaisesRegex(CEDONError, "CSV field count does not match the header"):
-            load_intervals(fixture)
+    def test_csv_rows_with_wrong_field_counts_are_rejected(self) -> None:
+        examples = Path(__file__).resolve().parents[1] / "examples"
+        for filename in ("invalid_extra_fields.csv", "invalid_missing_fields.csv"):
+            with self.subTest(filename=filename):
+                with self.assertRaisesRegex(CEDONError, "CSV field count does not match the header"):
+                    load_intervals(examples / filename)
 
     def test_accepts_utf8_bom_and_whitespace_in_headers(self) -> None:
         sample = Path(__file__).resolve().parents[1] / "examples" / "city_bom_headers.csv"

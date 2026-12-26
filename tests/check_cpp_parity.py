@@ -125,6 +125,10 @@ def main() -> int:
             binary, work, "extra-csv-fields", "CSV field count does not match the header",
         )
         compare_rejection(
+            ROOT / "examples" / "invalid_missing_fields.csv",
+            binary, work, "missing-csv-fields", "CSV field count does not match the header",
+        )
+        compare_rejection(
             ROOT / "examples" / "invalid_overflow.csv",
             binary, work, "arithmetic-overflow", "finite numeric range",
         )

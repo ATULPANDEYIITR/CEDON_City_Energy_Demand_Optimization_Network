@@ -50,3 +50,7 @@ add_test(NAME cpp_rejects_extra_csv_fields COMMAND cedon_cpp
     --input ${CMAKE_SOURCE_DIR}/examples/invalid_extra_fields.csv
     --output ${CMAKE_BINARY_DIR}/invalid-extra-fields-results.csv)
 set_tests_properties(cpp_rejects_extra_csv_fields PROPERTIES WILL_FAIL TRUE)
+add_test(NAME cpp_rejects_missing_csv_fields COMMAND cedon_cpp
+    --input ${CMAKE_SOURCE_DIR}/examples/invalid_missing_fields.csv
+    --output ${CMAKE_BINARY_DIR}/invalid-missing-fields-results.csv)
+set_tests_properties(cpp_rejects_missing_csv_fields PROPERTIES WILL_FAIL TRUE)
