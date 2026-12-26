@@ -36,7 +36,7 @@ def main() -> int:
             status, _ = request(base_url + "/api/v1/health")
             if status == 200:
                 break
-        except (URLError, TimeoutError):
+        except OSError:
             pass
         if time.monotonic() >= deadline:
             raise SystemExit("container health endpoint did not become ready")
