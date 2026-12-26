@@ -38,6 +38,7 @@ class WebSettings:
     allowed_hosts: tuple[str, ...] = ("localhost", "127.0.0.1")
     max_upload_bytes: int = DEFAULT_MAX_UPLOAD_BYTES
     max_concurrent_runs: int = 2
+    max_rows: int = 100_000
 
     @classmethod
     def from_environment(cls) -> WebSettings:
@@ -56,6 +57,7 @@ class WebSettings:
                 os.getenv("CEDON_MAX_UPLOAD_BYTES", str(DEFAULT_MAX_UPLOAD_BYTES))
             )
             max_concurrent_runs = int(os.getenv("CEDON_MAX_CONCURRENT_RUNS", "2"))
+            max_rows = int(os.getenv("CEDON_MAX_ROWS", "100000"))
         except ValueError as exc:
             raise ValueError("CEDON upload, concurrency, and row limits must be integers") from exc
         return cls(
@@ -64,6 +66,7 @@ class WebSettings:
             allowed_hosts=hosts,
             max_upload_bytes=max_upload_bytes,
             max_concurrent_runs=max_concurrent_runs,
+            max_rows=max_rows,
         )
 
     def validate(self) -> None:
@@ -76,6 +79,8 @@ class WebSettings:
             raise ValueError("CEDON_MAX_UPLOAD_BYTES must be between 1024 and 26214400")
         if not 1 <= self.max_concurrent_runs <= 16:
             raise ValueError("CEDON_MAX_CONCURRENT_RUNS must be between 1 and 16")
+        if not 1 <= self.max_rows <= 500_000:
+            raise ValueError("CEDON_MAX_ROWS must be between 1 and 500000")
         if self.environment == "production":
             if not self.api_token or len(self.api_token) < 32:
                 raise ValueError(
@@ -109,13 +114,14 @@ def _run_dispatch(
     discharge_quantile: float,
     peak_quantile: float,
     efficiency: float,
+    max_rows: int,
 ) -> dict[str, Any]:
     """Run the existing engine with temporary, automatically removed files."""
     with tempfile.TemporaryDirectory(prefix="cedon-web-") as temporary_directory:
         input_path = Path(temporary_directory) / "input.csv"
         output_path = Path(temporary_directory) / "dispatch.csv"
         input_path.write_bytes(payload)
-        intervals = load_intervals(input_path)
+        intervals = load_intervals(input_path, max_rows=max_rows)
         results, summary = optimize_city(
             intervals,
             interval_hours=interval_hours,
@@ -239,37 +245,52 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
     ):
         """Validate and dispatch one CSV scenario without retaining its data."""
         runtime.authenticate(request.headers.get("authorization"))
-        content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
-        if content_type not in {"text/csv", "application/csv"}:
-            raise HTTPException(
-                status_code=415, detail="Send the input as text/csv or application/csv"
-            )
-        declared_length = request.headers.get("content-length")
-        if declared_length:
-            try:
-                if int(declared_length) > runtime.max_upload_bytes:
-                    raise HTTPException(status_code=413, detail="CSV upload exceeds the configured size limit")
-            except ValueError as exc:
-                raise HTTPException(status_code=400, detail="Invalid Content-Length header") from exc
-
-        payload = bytearray()
-        async for chunk in request.stream():
-            payload.extend(chunk)
-            if len(payload) > runtime.max_upload_bytes:
-                raise HTTPException(
-                    status_code=413, detail="CSV upload exceeds the configured size limit"
-                )
-        if not payload.strip():
-            raise HTTPException(status_code=422, detail="CSV upload is empty")
-
         semaphore: asyncio.Semaphore = application.state.dispatch_semaphore
         try:
+            # Reserve capacity before reading the request body. This bounds
+            # both upload-buffer memory and simultaneous optimization work.
             await asyncio.wait_for(semaphore.acquire(), timeout=0.05)
         except asyncio.TimeoutError as exc:
             raise HTTPException(
                 status_code=503, detail="CEDON is busy; retry the scenario shortly"
             ) from exc
+
         try:
+            content_type = (
+                request.headers.get("content-type", "")
+                .split(";", 1)[0]
+                .strip()
+                .lower()
+            )
+            if content_type not in {"text/csv", "application/csv"}:
+                raise HTTPException(
+                    status_code=415,
+                    detail="Send the input as text/csv or application/csv",
+                )
+            declared_length = request.headers.get("content-length")
+            if declared_length:
+                try:
+                    if int(declared_length) > runtime.max_upload_bytes:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="CSV upload exceeds the configured size limit",
+                        )
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=400, detail="Invalid Content-Length header"
+                    ) from exc
+
+            payload = bytearray()
+            async for chunk in request.stream():
+                payload.extend(chunk)
+                if len(payload) > runtime.max_upload_bytes:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="CSV upload exceeds the configured size limit",
+                    )
+            if not payload.strip():
+                raise HTTPException(status_code=422, detail="CSV upload is empty")
+
             try:
                 return await run_in_threadpool(
                     _run_dispatch,
@@ -279,6 +300,7 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
                     discharge_quantile=discharge_quantile,
                     peak_quantile=peak_quantile,
                     efficiency=efficiency,
+                    max_rows=runtime.max_rows,
                 )
             except CEDONError as exc:
                 raise HTTPException(status_code=422, detail=str(exc)) from exc
@@ -292,7 +314,8 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
                 ) from exc
             except OSError as exc:
                 raise HTTPException(
-                    status_code=422, detail="Unable to read or process the submitted CSV"
+                    status_code=422,
+                    detail="Unable to read or process the submitted CSV",
                 ) from exc
         finally:
             semaphore.release()
