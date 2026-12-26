@@ -40,7 +40,7 @@ class WebSettings:
     max_concurrent_runs: int = 2
 
     @classmethod
-    def from_environment(cls) -> "WebSettings":
+    def from_environment(cls) -> WebSettings:
         """Build validated settings from environment variables."""
         environment = os.getenv("CEDON_ENV", "development").strip().lower()
         token = os.getenv("CEDON_API_TOKEN") or None
