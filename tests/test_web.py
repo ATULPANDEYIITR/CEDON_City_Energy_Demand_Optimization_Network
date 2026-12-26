@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import unittest
 from pathlib import Path
 
@@ -199,8 +200,11 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         }
         response = await self.client.post(
             "/api/v1/compare",
-            json=payload,
-            headers={"authorization": f"Bearer {TOKEN}"},
+            content=json.dumps(payload, ensure_ascii=True).encode("utf-8"),
+            headers={
+                "authorization": f"Bearer {TOKEN}",
+                "content-type": "application/json",
+            },
         )
         self.assertEqual(response.status_code, 422)
         self.assertIn("valid Unicode text", response.json()["detail"])
