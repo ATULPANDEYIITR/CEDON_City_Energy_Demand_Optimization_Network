@@ -44,6 +44,10 @@ def main() -> int:
 
     status, page = request(base_url + "/")
     assert status == 200 and b"CEDON" in page, "browser dashboard did not load"
+    status, styles = request(base_url + "/assets/styles.css")
+    assert status == 200 and b".workspace-grid" in styles, "dashboard stylesheet did not load"
+    status, script = request(base_url + "/assets/app.js")
+    assert status == 200 and b"checkHealth" in script, "dashboard script did not load"
     status, _ = request(
         base_url + "/api/v1/dispatch",
         method="POST",

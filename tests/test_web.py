@@ -33,10 +33,16 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
     async def test_health_and_browser_app_are_public(self) -> None:
         health = await self.client.get("/api/v1/health")
         page = await self.client.get("/")
+        styles = await self.client.get("/assets/styles.css")
+        script = await self.client.get("/assets/app.js")
         self.assertEqual(health.status_code, 200)
         self.assertEqual(health.json()["status"], "ok")
         self.assertEqual(page.status_code, 200)
         self.assertIn("CEDON", page.text)
+        self.assertEqual(styles.status_code, 200)
+        self.assertIn(".workspace-grid", styles.text)
+        self.assertEqual(script.status_code, 200)
+        self.assertIn("checkHealth", script.text)
 
     async def test_production_api_requires_a_strong_token(self) -> None:
         with self.assertRaisesRegex(ValueError, "at least 32 characters"):
