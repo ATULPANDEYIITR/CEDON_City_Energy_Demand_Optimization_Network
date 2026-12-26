@@ -75,6 +75,7 @@
 
             <div class="form-actions">
               <button class="primary-button" id="run-button" type="submit"><span>Run dispatch scenario</span><span aria-hidden="true">↗</span></button>
+              <button class="secondary-button compare-action" id="compare-button" type="button" disabled>Compare three dispatch settings</button>
               <p class="form-footnote">Uploads are processed temporarily and removed after the run.</p>
             </div>
           </form>
@@ -99,6 +100,21 @@
             <div class="export-row"><div><strong id="result-count">0 rows</strong><small>Interval-level output</small></div><button id="download-button" class="secondary-button" type="button" disabled>Download dispatch CSV ↓</button></div>
           </div>
         </section>
+      </section>
+
+      <section id="comparison-panel" class="panel comparison-panel" hidden aria-labelledby="comparison-title">
+        <div class="panel-heading">
+          <div><p class="eyebrow">03 / SCENARIO ANALYSIS</p><h2 id="comparison-title">Compare dispatch settings</h2></div>
+          <button id="download-comparison" class="secondary-button" type="button" disabled>Download comparison CSV ↓</button>
+        </div>
+        <p id="comparison-note" class="comparison-note"></p>
+        <div class="table-scroll">
+          <table class="comparison-table">
+            <thead><tr><th>Rank</th><th>Scenario</th><th>Modeled cost</th><th>Estimated savings</th><th>City peak kW</th><th>Equivalent full cycles</th></tr></thead>
+            <tbody id="comparison-body"></tbody>
+          </table>
+        </div>
+        <p class="comparison-footnote">Ranking is limited to the tested settings and supplied dataset. It is not proof of a globally optimal dispatch schedule.</p>
       </section>
 
       <section class="panel table-panel" aria-labelledby="table-title">

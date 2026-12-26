@@ -19,6 +19,7 @@ CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-lev
 - Provides equivalent Python and C++17 command-line implementations.
 - Includes an optional responsive browser dashboard and versioned REST API using the same Python engine.
 - Runs uploaded CSV scenarios in temporary storage, protects dispatch requests with bearer-token authentication in production, bounds upload size, CSV rows and concurrent requests, and exports interval results.
+- Provides stateless comparison of two to five dispatch configurations over one validated dataset, with ranked summary metrics and a downloadable comparison report.
 - Provides a non-root Docker image, hardened Docker Compose deployment profile, health endpoint, and container smoke tests.
 - Includes Python engine/API tests, native build, CTest, cross-language parity, lint, and container checks in GitHub Actions.
 
@@ -59,9 +60,9 @@ python -m pip install '.[web]'
 python -m uvicorn cedon.web:app --host 127.0.0.1 --port 8000
 ~~~
 
-Open http://127.0.0.1:8000, choose a CSV, adjust the dispatch settings, and run the scenario. The dashboard shows cost and peak metrics, an aggregated grid-import profile, an interval preview, and a CSV download. Local development permits unauthenticated requests unless CEDON_API_TOKEN is configured. Production mode requires a strong token and an explicit host allowlist.
+Open http://127.0.0.1:8000, choose a CSV, adjust the dispatch settings, and run the scenario. The dashboard shows cost and peak metrics, an aggregated grid-import profile, an interval preview, and a CSV download. **Compare three dispatch settings** evaluates the current form values plus two named presets against the same dataset and produces a ranked summary CSV. Local development permits unauthenticated requests unless CEDON_API_TOKEN is configured. Production mode requires a strong token and an explicit host allowlist.
 
-The API is documented at /docs in development mode. Production mode disables interactive API documentation. See the browser [user guide](docs/user-guide.md) and [deployment guide](docs/deployment.md).
+The API includes `POST /api/v1/compare` for bounded comparison requests containing two to five named configurations and one CSV dataset. The result ranks configurations by modeled optimized cost and returns summary metrics without persisting uploads. The API is documented at /docs in development mode. Production mode disables interactive API documentation. See the browser [user guide](docs/user-guide.md) and [deployment guide](docs/deployment.md).
 
 ## Native C++17 build
 

@@ -5,6 +5,7 @@ All notable changes to CEDON are recorded here.
 ## [Unreleased]
 
 ### Added
+- Add a stateless multi-scenario comparison API and dashboard flow with ranked summaries for two to five dispatch configurations and downloadable comparison CSV.
 - Add an optional responsive FastAPI dashboard and versioned dispatch API backed by the existing Python engine.
 - Add bounded CSV uploads, temporary-file cleanup, bearer-token production authentication, host validation, security headers, and concurrent-dispatch limits.
 - Add a non-root Docker image, hardened Compose profile, health endpoint, deployment and user guides, and container smoke tests.

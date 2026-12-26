@@ -10,6 +10,15 @@
 6. Review the baseline/dispatch cost, city peak values, battery capacity, aggregated grid-import profile, and interval preview.
 7. Select **Download dispatch CSV** to export the full interval-level output.
 
+## Compare dispatch settings
+
+1. Select a dataset and set the interval duration and dispatch settings as usual.
+2. Select **Compare three dispatch settings**. CEDON evaluates the current settings, a conservative preset, and a wider-price-spread preset against the same validated dataset.
+3. Review the ranked table. Rank 1 has the lowest modeled import cost among the three tested settings. The table also reports estimated cost savings, city peak import, and equivalent full cycles.
+4. Select **Download comparison CSV** to export the ranked summary. Use the regular dispatch action when you need the full interval-level output for a particular setting.
+
+The comparison is limited to the submitted presets and remains a heuristic assessment, not a global optimization proof or a guaranteed financial result.
+
 ## Understand the dashboard
 
 - **Estimated cost savings** is the difference between modeled baseline and heuristic dispatch cost as a percentage of baseline cost. It is not a guaranteed financial saving.
@@ -21,6 +30,7 @@
 
 - GET /api/v1/health: public liveness and application version.
 - POST /api/v1/dispatch: submits one raw CSV body with Content-Type text/csv. Dispatch settings are query parameters: interval_hours, charge_quantile, discharge_quantile, peak_quantile, and efficiency.
+- POST /api/v1/compare: submits a JSON body containing csv_text, interval_hours, and 2–5 named scenario configurations. The endpoint ranks results by modeled optimized_cost and returns scenario summaries without duplicating full dispatch CSV files.
 - POST /api/v1/dispatch requires Authorization: Bearer TOKEN when a token is configured. Production mode always requires a token.
 - Interactive OpenAPI documentation is available at /docs only in development/test mode.
 

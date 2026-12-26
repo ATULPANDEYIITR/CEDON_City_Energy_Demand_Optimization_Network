@@ -9,6 +9,11 @@
   const fileHelp = byId("file-help");
   const tokenInput = byId("api-token");
   const runButton = byId("run-button");
+  const compareButton = byId("compare-button");
+  const comparisonPanel = byId("comparison-panel");
+  const comparisonBody = byId("comparison-body");
+  const comparisonNote = byId("comparison-note");
+  const downloadComparisonButton = byId("download-comparison");
   const errorMessage = byId("error-message");
   const serviceStatus = byId("service-status");
   const emptyState = byId("empty-state");
@@ -21,6 +26,7 @@
   const ctx = chart.getContext("2d");
   let latestCsv = null;
   let latestTimeline = [];
+  let latestComparison = null;
 
   const number = (value, digits = 1) =>
     new Intl.NumberFormat(undefined, { maximumFractionDigits: digits }).format(Number(value || 0));
@@ -51,6 +57,10 @@
     fileName.textContent = file ? file.name : "Choose a city load CSV";
     fileHelp.textContent = file ? number(file.size / 1024, 0) + " KB · selected locally" : "UTF-8 · up to 5 MB · multi-zone timestamps must align";
     showError("");
+    latestComparison = null;
+    comparisonPanel.hidden = true;
+    downloadComparisonButton.disabled = true;
+    compareButton.disabled = !file;
   });
 
   ["dragenter", "dragover"].forEach((eventName) => fileDrop.addEventListener(eventName, (event) => {
@@ -113,6 +123,42 @@
     });
     tableEmpty.hidden = rows.length > 0;
     tableScroll.hidden = rows.length === 0;
+  }
+
+
+  function renderComparison(scenarios) {
+    latestComparison = scenarios;
+    comparisonBody.replaceChildren();
+    scenarios.forEach((item) => {
+      const row = document.createElement("tr");
+      if (item.rank === 1) row.className = "best-row";
+      const values = [
+        item.rank,
+        item.name,
+        money(item.summary.optimized_cost),
+        number(item.summary.cost_savings_percent, 2) + "%",
+        number(item.summary.optimized_peak_grid_kw),
+        number(item.summary.equivalent_full_cycles, 3),
+      ];
+      values.forEach((value) => {
+        const cell = document.createElement("td");
+        cell.textContent = String(value);
+        row.append(cell);
+      });
+      comparisonBody.append(row);
+    });
+    comparisonNote.textContent =
+      "Lowest modeled import cost among these settings: " +
+      scenarios[0].name +
+      ". " +
+      number(scenarios.length, 0) +
+      " settings evaluated over " +
+      number(scenarios[0].summary.intervals, 0) +
+      " interval rows across " +
+      number(scenarios[0].summary.zones, 0) +
+      " zones.";
+    comparisonPanel.hidden = false;
+    downloadComparisonButton.disabled = false;
   }
 
   function drawChart() {
@@ -188,6 +234,7 @@
     }
 
     runButton.disabled = true;
+    compareButton.disabled = true;
     runButton.querySelector("span").textContent = "Running scenario…";
     try {
       const query = new URLSearchParams(values);
@@ -216,9 +263,118 @@
       showError(error instanceof Error ? error.message : "Scenario could not be completed.");
     } finally {
       runButton.disabled = false;
+      compareButton.disabled = !(fileInput.files && fileInput.files[0]);
       runButton.querySelector("span").textContent = "Run dispatch scenario";
     }
   });
+
+
+  compareButton.addEventListener("click", async () => {
+    showError("");
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) {
+      showError("Choose a CSV dataset before comparing scenarios.");
+      return;
+    }
+    if (!form.reportValidity()) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showError("The selected CSV exceeds the 5 MiB upload limit.");
+      return;
+    }
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      showError("Choose a .csv file.");
+      return;
+    }
+    const intervalHours = Number(byId("interval-hours").value);
+    const efficiency = Number(byId("efficiency").value);
+    const charge = Number(byId("charge-quantile").value);
+    const discharge = Number(byId("discharge-quantile").value);
+    const peak = Number(byId("peak-quantile").value);
+    if (charge >= discharge) {
+      showError("Charge quantile must be lower than discharge quantile.");
+      return;
+    }
+    const scenarios = [
+      {
+        name: "Current settings",
+        charge_quantile: charge,
+        discharge_quantile: discharge,
+        peak_quantile: peak,
+        efficiency,
+      },
+      {
+        name: "Conservative",
+        charge_quantile: 0.25,
+        discharge_quantile: 0.75,
+        peak_quantile: 0.85,
+        efficiency,
+      },
+      {
+        name: "Wide price spread",
+        charge_quantile: 0.15,
+        discharge_quantile: 0.85,
+        peak_quantile: 0.70,
+        efficiency,
+      },
+    ];
+    compareButton.disabled = true;
+    const originalLabel = compareButton.textContent;
+    compareButton.textContent = "Comparing settings…";
+    try {
+      const csvText = new TextDecoder("utf-8", { fatal: true }).decode(
+        await file.arrayBuffer()
+      );
+      const headers = { "Content-Type": "application/json" };
+      const token = tokenInput.value.trim();
+      if (token) headers.Authorization = "Bearer " + token;
+      const response = await fetch("/api/v1/compare", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ csv_text: csvText, interval_hours: intervalHours, scenarios }),
+        cache: "no-store",
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.detail || "Comparison failed (" + response.status + ")");
+      }
+      renderComparison(data.scenarios || []);
+    } catch (error) {
+      showError(error instanceof Error ? error.message : "Scenario comparison could not be completed.");
+    } finally {
+      compareButton.textContent = originalLabel;
+      compareButton.disabled = !(fileInput.files && fileInput.files[0]);
+    }
+  });
+
+  downloadComparisonButton.addEventListener("click", () => {
+    if (!latestComparison || !latestComparison.length) return;
+    const rows = [[
+      "rank", "scenario", "modeled_cost", "estimated_savings_percent",
+      "optimized_city_peak_kw", "equivalent_full_cycles",
+    ]];
+    latestComparison.forEach((item) => rows.push([
+      item.rank,
+      item.name,
+      item.summary.optimized_cost,
+      item.summary.cost_savings_percent,
+      item.summary.optimized_peak_grid_kw,
+      item.summary.equivalent_full_cycles,
+    ]));
+    const csv = rows.map((row) => row.map((value) => {
+      const text = String(value);
+      return '"' + text.replaceAll('"', '""') + '"';
+    }).join(",")).join("\r\n") + "\r\n";
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "cedon-scenario-comparison.csv";
+    document.body.append(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  });
+
 
   downloadButton.addEventListener("click", () => {
     if (!latestCsv) return;

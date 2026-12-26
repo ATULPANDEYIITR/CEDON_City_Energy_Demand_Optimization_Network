@@ -101,6 +101,167 @@ class WebAppTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(result["dispatch_csv"].startswith("timestamp,zone,"))
         self.assertEqual(response.headers["cache-control"], "no-store")
 
+
+    async def test_compare_returns_ranked_summaries_for_multiple_settings(self) -> None:
+        payload = {
+            "csv_text": SAMPLE.read_text(encoding="utf-8"),
+            "interval_hours": 1.0,
+            "scenarios": [
+                {
+                    "name": "Default",
+                    "charge_quantile": 0.35,
+                    "discharge_quantile": 0.65,
+                    "peak_quantile": 0.75,
+                    "efficiency": 0.95,
+                },
+                {
+                    "name": "Conservative",
+                    "charge_quantile": 0.25,
+                    "discharge_quantile": 0.75,
+                    "peak_quantile": 0.85,
+                    "efficiency": 0.95,
+                },
+                {
+                    "name": "Wide spread",
+                    "charge_quantile": 0.15,
+                    "discharge_quantile": 0.85,
+                    "peak_quantile": 0.70,
+                    "efficiency": 0.95,
+                },
+            ],
+        }
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=payload,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["scenario_count"], 3)
+        self.assertEqual(result["zones"], 2)
+        self.assertEqual(result["intervals"], 24)
+        self.assertEqual([item["rank"] for item in result["scenarios"]], [1, 2, 3])
+        costs = [item["summary"]["optimized_cost"] for item in result["scenarios"]]
+        self.assertEqual(costs, sorted(costs))
+        self.assertEqual(result["recommended_scenario"], result["scenarios"][0]["name"])
+        self.assertIn("not a global-optimality guarantee", result["recommendation_basis"])
+
+    async def test_compare_requires_authentication(self) -> None:
+        response = await self.client.post("/api/v1/compare", json={})
+        self.assertEqual(response.status_code, 401)
+
+    async def test_compare_rejects_invalid_and_duplicate_scenarios(self) -> None:
+        base = {
+            "csv_text": SAMPLE.read_text(encoding="utf-8"),
+            "interval_hours": 1.0,
+            "scenarios": [
+                {
+                    "name": "Same",
+                    "charge_quantile": 0.5,
+                    "discharge_quantile": 0.5,
+                    "peak_quantile": 0.75,
+                    "efficiency": 0.95,
+                },
+                {
+                    "name": "same",
+                    "charge_quantile": 0.2,
+                    "discharge_quantile": 0.8,
+                    "peak_quantile": 0.75,
+                    "efficiency": 0.95,
+                },
+            ],
+        }
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=base,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("charge_quantile must be lower", response.json()["detail"])
+        base["scenarios"][0]["charge_quantile"] = 0.2
+        base["scenarios"][0]["discharge_quantile"] = 0.8
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=base,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("Scenario names must be unique", response.json()["detail"])
+
+    async def test_compare_rejects_more_than_five_scenarios(self) -> None:
+        scenario = {
+            "name": "Scenario",
+            "charge_quantile": 0.2,
+            "discharge_quantile": 0.8,
+            "peak_quantile": 0.75,
+            "efficiency": 0.95,
+        }
+        payload = {
+            "csv_text": SAMPLE.read_text(encoding="utf-8"),
+            "interval_hours": 1.0,
+            "scenarios": [{**scenario, "name": f"Scenario {index}"} for index in range(6)],
+        }
+        response = await self.client.post(
+            "/api/v1/compare",
+            json=payload,
+            headers={"authorization": f"Bearer {TOKEN}"},
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertIn("between 2 and 5", response.json()["detail"])
+
+    async def test_compare_respects_row_limit_and_concurrency(self) -> None:
+        limited_app = create_app(
+            WebSettings(
+                environment="test",
+                api_token=TOKEN,
+                allowed_hosts=("testserver",),
+                max_rows=1,
+                max_concurrent_runs=1,
+            )
+        )
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=limited_app),
+            base_url="http://testserver",
+        ) as client:
+            payload = {
+                "csv_text": SAMPLE.read_text(encoding="utf-8"),
+                "interval_hours": 1.0,
+                "scenarios": [
+                    {
+                        "name": "A",
+                        "charge_quantile": 0.2,
+                        "discharge_quantile": 0.8,
+                        "peak_quantile": 0.75,
+                        "efficiency": 0.95,
+                    },
+                    {
+                        "name": "B",
+                        "charge_quantile": 0.25,
+                        "discharge_quantile": 0.75,
+                        "peak_quantile": 0.80,
+                        "efficiency": 0.95,
+                    },
+                ],
+            }
+            limited = await client.post(
+                "/api/v1/compare",
+                json=payload,
+                headers={"authorization": f"Bearer {TOKEN}"},
+            )
+        self.assertEqual(limited.status_code, 422)
+        self.assertIn("maximum of 1 data rows", limited.json()["detail"])
+        await self.app.state.dispatch_semaphore.acquire()
+        try:
+            busy = await self.client.post(
+                "/api/v1/compare",
+                json=payload,
+                headers={"authorization": f"Bearer {TOKEN}"},
+            )
+        finally:
+            self.app.state.dispatch_semaphore.release()
+        self.assertEqual(busy.status_code, 503)
+
+
     async def test_dispatch_rejects_bad_csv(self) -> None:
         response = await self.client.post(
             "/api/v1/dispatch",

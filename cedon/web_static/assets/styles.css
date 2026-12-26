@@ -16,6 +16,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; background: radial-gradient(ellipse at 82% -8%, rgba(55, 116, 105, .22), transparent 36%), var(--bg); color: var(--text); }
 button, input { font: inherit; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
 button { cursor: pointer; }
 .shell { width: min(1440px, calc(100% - 64px)); margin: 0 auto; }
 .topbar { min-height: 82px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
@@ -145,3 +146,13 @@ td:nth-child(n+3) { font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
 }
+
+.compare-action { width: 100%; margin-top: 10px; background: rgba(130,186,241,.07); border-color: rgba(130,186,241,.3); color: var(--blue); }
+.comparison-panel { margin-top: 18px; padding: 23px 25px 17px; }
+.comparison-panel .panel-heading { align-items: center; }
+.comparison-panel .panel-heading .secondary-button { white-space: nowrap; }
+.comparison-note { margin: 0 0 14px; color: var(--muted); font-size: 11px; line-height: 1.6; }
+.comparison-table { min-width: 820px; }
+.comparison-table .best-row td { background: rgba(199,239,122,.055); color: var(--text); }
+.comparison-table .best-row td:first-child { color: var(--lime); font-weight: 800; }
+.comparison-footnote { margin: 12px 0 0; color: var(--faint); font-size: 9px; line-height: 1.6; }

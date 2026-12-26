@@ -1,6 +1,6 @@
 # CEDON progress
 
-Last updated: 2026-12-22
+Last updated: 2026-12-26
 
 ## Completed
 
@@ -103,3 +103,16 @@ These are reproducible outputs from the bundled example, not measured utility pe
 - [x] The `v1.1.1` tag and GitHub Release point to the validated `61a105b1cee6d1f220e07ebfd62f596a01882863` release commit.
 - [x] Release CI passed on Python 3.10–3.13, Ruff, C++17, nine CTest scenarios and valid/invalid Python/C++ parity. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089322183.
 - [x] Release publisher completed successfully. Run: https://github.com/ATULPANDEYIITR/CEDON_City_Energy_Demand_Optimization_Network/actions/runs/51089627412.
+
+
+## 2026-12-26 — Browser/API scenario comparison increment
+
+- [x] Confirmed the prior browser/API milestone passed Python 3.10–3.13, C++17 build/parity and Docker runtime smoke checks; identified one Ruff failure caused by an unused import in the container smoke test.
+- [x] Added an authenticated \`POST /api/v1/compare\` endpoint for two to five named dispatch settings over one CSV dataset.
+- [x] Reused the Python dispatch engine, loaded each dataset once, evaluated settings sequentially, and ranked results by modeled optimized import cost.
+- [x] Enforced JSON request bounds, CSV byte limits, strict configuration fields, printable unique names, finite numeric bounds, charge/discharge quantile order, row limits, bearer authentication and the existing concurrency semaphore.
+- [x] Added dashboard presets (current settings, conservative, wide price spread) and downloadable ranked comparison CSV.
+- [x] Added API tests for ranked results, authentication, invalid/duplicate settings, scenario-count limits, row ceilings and busy-service responses.
+- [x] Expanded the production container smoke test to exercise the comparison API and removed the unused Ruff import.
+- [x] Updated README, architecture, browser guide, changelog and implementation plan.
+- [ ] Confirm full CI on the new head before considering the milestone verified.

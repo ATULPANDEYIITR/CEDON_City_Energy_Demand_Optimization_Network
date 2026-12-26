@@ -57,3 +57,13 @@ Re-read the pushed tree, inspect workflow results, and resolve any failures. Fre
 - **Aligned intervals:** city peak calculations require the same interval set in every zone.
 - **Conservative charging:** city-wide headroom caps grid charging to avoid increasing the baseline peak.
 - **No deployment invention:** this repository is a CLI application with no existing hosted service configuration; no paid or unrelated platform was added.
+
+
+## M6 — Scenario comparison workflow
+
+- [x] Add a bounded, authenticated comparison API accepting two to five named dispatch configurations against one validated CSV dataset.
+- [x] Reuse the existing dispatch engine and validate request schema, numeric ranges, unique scenario names, dataset bytes, row ceiling and concurrency.
+- [x] Return ranked scenario summaries without persisting input data or duplicating interval CSV exports.
+- [x] Add browser presets for current, conservative and wider-price-spread settings, plus a downloadable comparison summary.
+- [x] Add API regression tests, production container smoke coverage, and operator documentation.
+- [ ] Verify the full Python, Ruff, JavaScript, C++ parity and Docker CI matrix on the new commit.

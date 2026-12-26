@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import asyncio
 import csv
+import json
+import math
 import os
 import secrets
 import tempfile
@@ -171,6 +173,140 @@ def _run_dispatch(
         }
 
 
+def _validate_comparison_request(
+    raw_payload: bytes, *, max_upload_bytes: int
+) -> tuple[bytes, float, list[dict[str, Any]]]:
+    """Validate a bounded JSON comparison request before dispatch work begins."""
+    try:
+        decoded = raw_payload.decode("utf-8")
+        payload = json.loads(decoded)
+    except (UnicodeDecodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise HTTPException(
+            status_code=422, detail="Comparison request must be valid UTF-8 JSON"
+        ) from exc
+    if not isinstance(payload, dict) or set(payload) != {
+        "csv_text", "interval_hours", "scenarios"
+    }:
+        raise HTTPException(
+            status_code=422,
+            detail="Comparison request must contain only csv_text, interval_hours, and scenarios",
+        )
+    csv_text = payload["csv_text"]
+    if not isinstance(csv_text, str) or not csv_text.strip():
+        raise HTTPException(status_code=422, detail="csv_text must be a non-empty string")
+    csv_payload = csv_text.encode("utf-8")
+    if len(csv_payload) > max_upload_bytes:
+        raise HTTPException(status_code=413, detail="CSV upload exceeds the configured size limit")
+    interval_hours = payload["interval_hours"]
+    if (
+        isinstance(interval_hours, bool)
+        or not isinstance(interval_hours, (int, float))
+        or not math.isfinite(float(interval_hours))
+        or not 0 < float(interval_hours) <= 24
+    ):
+        raise HTTPException(status_code=422, detail="interval_hours must be greater than 0 and no greater than 24")
+    scenario_payload = payload["scenarios"]
+    if not isinstance(scenario_payload, list) or not 2 <= len(scenario_payload) <= 5:
+        raise HTTPException(status_code=422, detail="Provide between 2 and 5 scenarios")
+    allowed_fields = {
+        "name", "charge_quantile", "discharge_quantile", "peak_quantile", "efficiency"
+    }
+    normalized: list[dict[str, Any]] = []
+    seen_names: set[str] = set()
+    for index, scenario in enumerate(scenario_payload, start=1):
+        if not isinstance(scenario, dict) or set(scenario) != allowed_fields:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Scenario {index} must contain name, charge_quantile, discharge_quantile, peak_quantile, and efficiency only",
+            )
+        name = scenario["name"]
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or len(name.strip()) > 40
+            or not name.strip().isprintable()
+        ):
+            raise HTTPException(status_code=422, detail=f"Scenario {index} name must be 1–40 printable characters")
+        clean_name = name.strip()
+        if clean_name.casefold() in seen_names:
+            raise HTTPException(status_code=422, detail="Scenario names must be unique")
+        seen_names.add(clean_name.casefold())
+        settings: dict[str, float] = {}
+        for key in ("charge_quantile", "discharge_quantile", "peak_quantile", "efficiency"):
+            value = scenario[key]
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not math.isfinite(float(value))
+                or float(value) < 0
+                or float(value) > 1
+                or (key == "efficiency" and float(value) == 0.0)
+            ):
+                rule = "greater than 0 and no greater than 1" if key == "efficiency" else "between 0 and 1"
+                raise HTTPException(status_code=422, detail=f"Scenario {index} {key} must be {rule}")
+            settings[key] = float(value)
+        if settings["charge_quantile"] >= settings["discharge_quantile"]:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Scenario {index} charge_quantile must be lower than discharge_quantile",
+            )
+        normalized.append({"name": clean_name, **settings})
+    return csv_payload, float(interval_hours), normalized
+
+
+def _run_comparison(
+    payload: bytes,
+    *,
+    interval_hours: float,
+    scenarios: list[dict[str, Any]],
+    max_rows: int,
+) -> dict[str, Any]:
+    """Evaluate several settings against one validated, in-memory dataset."""
+    with tempfile.TemporaryDirectory(prefix="cedon-compare-") as temporary_directory:
+        input_path = Path(temporary_directory) / "input.csv"
+        input_path.write_bytes(payload)
+        intervals = load_intervals(input_path, max_rows=max_rows)
+        comparisons: list[dict[str, Any]] = []
+        for scenario in scenarios:
+            _, summary = optimize_city(
+                intervals,
+                interval_hours=interval_hours,
+                charge_quantile=scenario["charge_quantile"],
+                discharge_quantile=scenario["discharge_quantile"],
+                peak_quantile=scenario["peak_quantile"],
+                efficiency=scenario["efficiency"],
+            )
+            comparisons.append({
+                "name": scenario["name"],
+                "settings": {
+                    "charge_quantile": scenario["charge_quantile"],
+                    "discharge_quantile": scenario["discharge_quantile"],
+                    "peak_quantile": scenario["peak_quantile"],
+                    "efficiency": scenario["efficiency"],
+                    "interval_hours": interval_hours,
+                },
+                "summary": summary,
+            })
+        comparisons.sort(
+            key=lambda item: (
+                float(item["summary"]["optimized_cost"]),
+                item["name"].casefold(),
+            )
+        )
+        for rank, item in enumerate(comparisons, start=1):
+            item["rank"] = rank
+        return {
+            "scenario_count": len(comparisons),
+            "zones": int(comparisons[0]["summary"]["zones"]),
+            "intervals": int(comparisons[0]["summary"]["intervals"]),
+            "ranking_metric": "optimized_cost",
+            "recommended_scenario": comparisons[0]["name"],
+            "recommendation_basis": "Lowest modeled import cost among the submitted settings; not a global-optimality guarantee.",
+            "scenarios": comparisons,
+        }
+
+
+
 def create_app(settings: WebSettings | None = None) -> FastAPI:
     """Create the CEDON web application using explicit or environment settings."""
     runtime = settings or WebSettings.from_environment()
@@ -316,6 +452,81 @@ def create_app(settings: WebSettings | None = None) -> FastAPI:
                 raise HTTPException(
                     status_code=422,
                     detail="Unable to read or process the submitted CSV",
+                ) from exc
+        finally:
+            semaphore.release()
+
+
+    @application.post("/api/v1/compare")
+    async def compare(request: Request):
+        """Compare 2–5 dispatch configurations against one CSV dataset."""
+        runtime.authenticate(request.headers.get("authorization"))
+        semaphore: asyncio.Semaphore = application.state.dispatch_semaphore
+        try:
+            await asyncio.wait_for(semaphore.acquire(), timeout=0.05)
+        except asyncio.TimeoutError as exc:
+            raise HTTPException(
+                status_code=503, detail="CEDON is busy; retry the comparison shortly"
+            ) from exc
+        try:
+            content_type = (
+                request.headers.get("content-type", "")
+                .split(";", 1)[0]
+                .strip()
+                .lower()
+            )
+            if content_type != "application/json":
+                raise HTTPException(
+                    status_code=415,
+                    detail="Send comparison settings and CSV text as application/json",
+                )
+            request_limit = runtime.max_upload_bytes * 2 + 16_384
+            declared_length = request.headers.get("content-length")
+            if declared_length:
+                try:
+                    if int(declared_length) > request_limit:
+                        raise HTTPException(
+                            status_code=413,
+                            detail="Comparison request exceeds the configured size limit",
+                        )
+                except ValueError as exc:
+                    raise HTTPException(
+                        status_code=400, detail="Invalid Content-Length header"
+                    ) from exc
+            raw_payload = bytearray()
+            async for chunk in request.stream():
+                raw_payload.extend(chunk)
+                if len(raw_payload) > request_limit:
+                    raise HTTPException(
+                        status_code=413,
+                        detail="Comparison request exceeds the configured size limit",
+                    )
+            if not raw_payload.strip():
+                raise HTTPException(status_code=422, detail="Comparison request is empty")
+            csv_payload, interval_hours, scenarios = _validate_comparison_request(
+                bytes(raw_payload), max_upload_bytes=runtime.max_upload_bytes
+            )
+            try:
+                return await run_in_threadpool(
+                    _run_comparison,
+                    csv_payload,
+                    interval_hours=interval_hours,
+                    scenarios=scenarios,
+                    max_rows=runtime.max_rows,
+                )
+            except CEDONError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except UnicodeError as exc:
+                raise HTTPException(
+                    status_code=422, detail="CSV input must be valid UTF-8"
+                ) from exc
+            except csv.Error as exc:
+                raise HTTPException(
+                    status_code=422, detail="CSV input has invalid record formatting"
+                ) from exc
+            except OSError as exc:
+                raise HTTPException(
+                    status_code=422, detail="Unable to read or process the submitted CSV"
                 ) from exc
         finally:
             semaphore.release()

@@ -51,6 +51,8 @@ The web layer adds no alternative dispatch algorithm. All scenarios use the same
 - The temporary directory is removed after the response is prepared. No uploaded input or generated output is stored in a database or persistent volume.
 - The response includes aggregate metrics, a time-series profile, a bounded row preview, and the full dispatch CSV for download.
 
+The comparison endpoint POST /api/v1/compare accepts one bounded JSON request containing a CSV text payload and two to five named dispatch configurations. It validates every configuration, loads the CSV once, and evaluates configurations sequentially against the same immutable interval set. Only compact summaries are returned; full interval CSV output remains available through POST /api/v1/dispatch for a selected configuration. The comparison request uses the same authentication, per-worker concurrency reservation, row ceiling and temporary-storage policy as dispatch.
+
 The liveness endpoint GET /api/v1/health is unauthenticated for container orchestration. The dispatch endpoint is bearer-token protected whenever CEDON_API_TOKEN is configured; production mode refuses to start without a token of at least 32 characters and a non-wildcard host allowlist. The browser stores the token only in the current page's memory.
 
 ## Deployment boundary
