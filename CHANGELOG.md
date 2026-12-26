@@ -4,6 +4,12 @@ All notable changes to CEDON are recorded here.
 
 ## [Unreleased]
 
+### Added
+- Add an optional responsive FastAPI dashboard and versioned dispatch API backed by the existing Python engine.
+- Add bounded CSV uploads, temporary-file cleanup, bearer-token production authentication, host validation, security headers, and concurrent-dispatch limits.
+- Add a non-root Docker image, hardened Compose profile, health endpoint, deployment and user guides, and container smoke tests.
+- Extend CI to test the optional web layer across the supported Python matrix and build/smoke-test the container; update GitHub Actions to current Node 24 releases.
+
 ### Fixed
 - Reject CSV records with surplus or missing cells consistently in the Python and C++ readers.
 - Validate direct Python API object and numeric input types before running the dispatch model, returning domain-specific errors instead of leaking low-level type exceptions.

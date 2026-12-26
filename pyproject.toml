@@ -11,8 +11,20 @@ requires-python = ">=3.10"
 authors = [{ name = "CEDON contributors" }]
 dependencies = []
 
+[project.optional-dependencies]
+web = [
+    "fastapi>=0.161,<0.169",
+    "uvicorn>=0.54,<0.59",
+]
+test = [
+    "httpx>=0.29,<0.30",
+]
+
 [project.scripts]
 cedon = "cedon.cli:main"
 
 [tool.setuptools]
 packages = ["cedon"]
+
+[tool.setuptools.package-data]
+cedon = ["web_static/*.html", "web_static/assets/*.css", "web_static/assets/*.js"]
