@@ -1,0 +1,25 @@
+services:
+  cedon:
+    build: .
+    image: cedon:local
+    init: true
+    restart: unless-stopped
+    environment:
+      CEDON_ENV: production
+      CEDON_API_TOKEN: ${CEDON_API_TOKEN:?Set CEDON_API_TOKEN in .env before starting}
+      CEDON_ALLOWED_HOSTS: ${CEDON_ALLOWED_HOSTS:-localhost,127.0.0.1}
+      CEDON_MAX_UPLOAD_BYTES: ${CEDON_MAX_UPLOAD_BYTES:-5242880}
+      CEDON_MAX_CONCURRENT_RUNS: ${CEDON_MAX_CONCURRENT_RUNS:-2}
+      CEDON_MAX_ROWS: ${CEDON_MAX_ROWS:-100000}
+    ports:
+      - "127.0.0.1:${CEDON_PORT:-8000}:8000"
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m,mode=1777
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 512m
+    cpus: 1.0

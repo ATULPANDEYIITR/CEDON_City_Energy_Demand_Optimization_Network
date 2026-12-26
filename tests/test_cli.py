@@ -31,6 +31,20 @@ class CLITests(unittest.TestCase):
             self.assertEqual(summary["intervals"], 24)
             self.assertIn("optimized_peak_grid_kw", summary)
 
+    def test_output_cannot_overwrite_input(self) -> None:
+        input_file = ROOT / "examples" / "city_load.csv"
+        original = input_file.read_bytes()
+        completed = subprocess.run(
+            [
+                sys.executable, str(ROOT / "main.py"),
+                "--input", str(input_file), "--output", str(input_file),
+            ],
+            cwd=ROOT, capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(completed.returncode, 2)
+        self.assertIn("--output must not overwrite --input", completed.stderr)
+        self.assertEqual(input_file.read_bytes(), original)
+
     def test_missing_input_returns_error(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             completed = subprocess.run(

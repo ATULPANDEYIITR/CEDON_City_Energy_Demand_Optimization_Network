@@ -2,22 +2,26 @@
 
 CEDON is a lightweight city-scale energy dispatch toolkit. It reads interval-level electricity demand, renewable generation, tariff and battery data for multiple city zones. It produces a transparent battery-dispatch schedule and a machine-readable summary so planners can compare a baseline against a heuristic operating scenario.
 
-**Status:** 1.1.1  
-**Languages:** Python 3.10+ and C++17  
-**Runtime dependencies:** None for the Python engine; a C++17 compiler and CMake 3.20+ for the native executable.
+**Status:** 1.1.1 with an unreleased browser/API milestone  
+**Languages:** Python 3.10+, C++17, optional FastAPI web application  
+**Runtime dependencies:** The CLI/core uses only the Python standard library. The optional browser application uses FastAPI and Uvicorn; the native executable requires C++17 and CMake 3.20+.
 
 > The included dataset is synthetic. CEDON is a planning and educational tool, not a utility control system, forecasting product, certified optimizer, or substitute for engineering review. Do not connect it directly to operational grid equipment.
 
 ## Capabilities
 
-- Validates interval CSV files, BOM/header formatting, timestamps and duplicate instants, units, finite numeric inputs, and per-zone battery settings in both command-line and direct Python API use.
+- Validates interval CSV row widths, BOM/header formatting, timestamps and duplicate instants, units, finite numeric inputs, and per-zone battery settings in both command-line and direct Python API use.
 - Models several zones against one city-wide interval timeline.
 - Uses renewable surplus to charge batteries and dispatches storage during selected high-price or high-net-load intervals.
 - Uses a transparent price-quantile heuristic for low-price grid charging, with city-wide charging headroom so modeled charging does not raise the city peak above its baseline.
 - Enforces battery capacity, charge/discharge power, and energy accounting through a configurable one-way efficiency.
 - Exports interval-level dispatch results as CSV and city-level metrics as JSON.
 - Provides equivalent Python and C++17 command-line implementations.
-- Includes unit, command-line, native build, and CTest checks in GitHub Actions.
+- Includes an optional responsive browser dashboard and versioned REST API using the same Python engine.
+- Runs uploaded CSV scenarios in temporary storage, protects dispatch requests with bearer-token authentication in production, bounds upload size, CSV rows and concurrent requests, and exports interval results.
+- Provides stateless comparison of two to five dispatch configurations over one validated dataset, with ranked summary metrics and a downloadable comparison report.
+- Provides a non-root Docker image, hardened Docker Compose deployment profile, health endpoint, and container smoke tests.
+- Includes Python engine/API tests, native build, CTest, cross-language parity, lint, and container checks in GitHub Actions.
 
 ## Quick start: Python
 
@@ -44,6 +48,21 @@ py -m cedon --input examples/city_load.csv --output build/dispatch-results.csv -
 ~~~
 
 The command prints a JSON summary to standard output. The dispatch CSV contains one row per input zone and interval, with baseline and optimized grid import, export, battery charge/discharge, state of charge, and interval cost.
+
+## Browser application (optional)
+
+The web interface is an optional layer over the existing Python engine. It does not change the CLI or C++ implementation. Python 3.10+ is supported by the optional dependency compatibility range.
+
+Install and start locally:
+
+~~~bash
+python -m pip install '.[web]'
+python -m uvicorn cedon.web:app --host 127.0.0.1 --port 8000
+~~~
+
+Open http://127.0.0.1:8000, choose a CSV, adjust the dispatch settings, and run the scenario. The dashboard shows cost and peak metrics, an aggregated grid-import profile, an interval preview, and a CSV download. **Compare three dispatch settings** evaluates the current form values plus two named presets against the same dataset and produces a ranked summary CSV. Local development permits unauthenticated requests unless CEDON_API_TOKEN is configured. Production mode requires a strong token and an explicit host allowlist.
+
+The API includes `POST /api/v1/compare` for bounded comparison requests containing two to five named configurations and one CSV dataset. The result ranks configurations by modeled optimized cost and returns summary metrics without persisting uploads. The API is documented at /docs in development mode. Production mode disables interactive API documentation. See the browser [user guide](docs/user-guide.md) and [deployment guide](docs/deployment.md).
 
 ## Native C++17 build
 
@@ -83,7 +102,7 @@ Every zone must contain the same set of timestamps. A zone's battery configurati
 
 ## Configuration
 
-All runtime configuration is supplied through command-line options. No API keys, database, external service, or environment variables are required.
+The CLI is configured through command-line options and does not require credentials, a database, or external services. The optional web application uses environment variables for its token, host allowlist, upload limit, and concurrency limit; see the [deployment guide](docs/deployment.md).
 
 | Option | Default | Description |
 |---|---:|---|
@@ -128,7 +147,7 @@ Results are written atomically by the Python CLI so a failed write does not leav
 - CMakeLists.txt: native build and CTest configuration.
 - .github/workflows/ci.yml: Python version matrix, native build/tests, and lint.
 
-See [architecture notes](docs/architecture.md) for the data flow and algorithm boundaries.
+See [architecture notes](docs/architecture.md) for the data flow and algorithm boundaries. The web layer is an adapter over the same validated Python engine; it does not duplicate optimization logic.
 
 ## Testing and continuous integration
 
@@ -138,11 +157,13 @@ Run the Python test suite:
 python -m unittest discover -s tests -v
 ~~~
 
-Run the C++ checks using the native build steps above. GitHub Actions runs Python tests on Python 3.10, 3.11, 3.12 and 3.13, builds the C++17 executable, runs CTest, and checks Python sources with Ruff.
+Run the C++ checks using the native build steps above. GitHub Actions runs Python engine/API tests on Python 3.10, 3.11, 3.12 and 3.13, builds the C++17 executable, runs CTest, checks Python/C++ parity, runs Ruff, builds the Docker image, and performs a container HTTP smoke test.
 
 ## Deployment and operations
 
-CEDON is a command-line planning application. The repository does not define a hosted web service, cloud deployment target, container runtime, or production grid integration. A release build can be produced locally using the Python packaging or CMake steps above. Use a controlled environment, reviewed input datasets, and a separate operational approval process before using any derived schedule in real-world planning.
+CEDON can be used as a zero-dependency CLI or deployed as a stateless browser/API container. Dockerfile and compose.yaml provide a non-root runtime, read-only container filesystem, bounded temporary storage, restricted host binding, health checks, and production bearer-token enforcement. Compose binds to loopback by default; put a TLS-terminating reverse proxy in front before allowing remote access. No database or persistent data volume is required. See the [deployment guide](docs/deployment.md) for local Docker, production settings, operational checks, and recovery guidance.
+
+The web interface is a planning application, not an operational grid control service. Do not expose it publicly without TLS, a strong secret, a correct host allowlist, and network access controls. Do not send sensitive utility data unless the deployment and data-handling controls have been independently approved.
 
 ## Troubleshooting
 

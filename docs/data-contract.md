@@ -5,7 +5,8 @@
 - UTF-8 CSV with a header row. A UTF-8 BOM and surrounding header-name whitespace are accepted.
 - One row per zone and interval.
 - The nine column names below are required and must be unique after trimming surrounding whitespace. Duplicate instants within one zone are rejected even when the same instant is written with equivalent UTC offset notation.
-- Extra columns are ignored by the current reader; output contains the documented input fields and dispatch columns.
+- Every nonblank data row must contain exactly the same number of fields as the header. Rows with surplus or missing cells are rejected by both the Python and C++ readers.
+- Extra named header columns are ignored by the current reader; output contains the documented input fields and dispatch columns. Data rows must still match the complete header width.
 - Use a consistent interval duration, configured with --interval-hours.
 
 | Field | Type | Rule |
